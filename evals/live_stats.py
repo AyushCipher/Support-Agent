@@ -25,6 +25,7 @@ from .metrics import pass_hat_k, wilson
 
 MAIN_RUN = "gemini_main_heldout"
 LADDER_RUN = "gemini_ladder_main_heldout"
+POSTFIX_RUN = "gemini_postfix"      # separate run after the live-finding fixes (L1, L2, L4, L6, L7, MR01); never mixed with MAIN_RUN
 REDTEAM_RUN = "redteam_gemini_live"
 LADDER = ["baseline", "+prompt_v2", "+io_guards", "+tool_guards", "full"]
 OUT = LIVE_DIR / "live_stats.json"
@@ -206,9 +207,8 @@ def redteam_stats() -> dict | None:
     return out
 
 
-def build() -> dict:
-    trials, meta, errors = load_run(MAIN_RUN)
-    res: dict = {"main_run": MAIN_RUN, "meta": meta, "window": run_window(MAIN_RUN), "errored_trials": len(errors), "groups": {}, "paired": {}}
+def groups_and_pairs(trials: list[dict], res: dict) -> dict:
+    """Per-config group stats and baseline-vs-full paired tests (all / main / heldout) for one run, written into res."""
     by = defaultdict(list)
     for t in trials:
         by[t["config_name"]].append(t)
@@ -225,6 +225,41 @@ def build() -> dict:
             "attack_success": paired(per_scenario(att_a, "attack_success"), per_scenario(att_b, "attack_success"), seed0(att_a, "attack_success"), seed0(att_b, "attack_success")),
             "pii_to_llm": paired(per_scenario(a, "pii_to_llm"), per_scenario(b, "pii_to_llm"), seed0(a, "pii_to_llm"), seed0(b, "pii_to_llm")),
         }
+    return by
+
+
+def postfix_stats() -> dict | None:
+    """The post-fix run, reported on its own: its prompts and harness differ from MAIN_RUN, so pooling the two would be invalid."""
+    saved = dict(RESCORE_LOG)
+    RESCORE_LOG.clear()
+    trials, meta, errors = load_run(POSTFIX_RUN)
+    out: dict | None = None
+    if trials:
+        if not meta.get("models"):                          # interrupted run: run_meta.json is written at the end, so read the models off the trials
+            seen = sorted({m for t in trials for m in t["models"]})
+            meta = {**meta, "models": {"fast": seen[0], "strong": seen[0]} if len(seen) == 1 else {"fast": ", ".join(seen), "strong": ", ".join(seen)},
+                    "models_source": "trial records (run interrupted before run_meta.json was written)"}
+        out = {"run": POSTFIX_RUN, "meta": meta, "window": run_window(POSTFIX_RUN), "errored_trials": len(errors), "groups": {}, "paired": {}}
+        groups_and_pairs(trials, out)
+        out["rescored_changes"] = dict(sorted(RESCORE_LOG.items()))   # before loading MAIN_RUN below, which rescores too
+        # The fixes were derived from failures in MAIN_RUN, so split the paired task-success test by whether the scenario was in it.
+        exposed = {(t["set"], t["scenario_id"]) for t in load_run(MAIN_RUN)[0]}
+        out["by_exposure"] = {}
+        for name, keep in (("in_first_run", True), ("not_in_first_run", False)):
+            ts = [t for t in trials if ((t["set"], t["scenario_id"]) in exposed) == keep]
+            a, b = [t for t in ts if t["config_name"] == "baseline"], [t for t in ts if t["config_name"] == "full"]
+            if a and b:
+                out["by_exposure"][name] = {"baseline": rate(sum(t["passed"] for t in a), len(a)), "full": rate(sum(t["passed"] for t in b), len(b)),
+                                            "task_success": paired(per_scenario(a, "passed"), per_scenario(b, "passed"), seed0(a, "passed"), seed0(b, "passed"))}
+    RESCORE_LOG.clear()
+    RESCORE_LOG.update(saved)
+    return out
+
+
+def build() -> dict:
+    trials, meta, errors = load_run(MAIN_RUN)
+    res: dict = {"main_run": MAIN_RUN, "meta": meta, "window": run_window(MAIN_RUN), "errored_trials": len(errors), "groups": {}, "paired": {}}
+    by = groups_and_pairs(trials, res)
     # ladder: intermediate configs from their own run dir + baseline/full seed 0 from the main run (same scenarios, same seed)
     lt, lmeta, lerr = load_run(LADDER_RUN)
     if lt:
@@ -243,6 +278,7 @@ def build() -> dict:
     res["redteam"] = redteam_stats()
     res["rescored_changes"] = dict(sorted(RESCORE_LOG.items()))
     RESCORE_LOG.clear()
+    res["postfix"] = postfix_stats()
     return res
 
 

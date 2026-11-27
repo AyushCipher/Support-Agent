@@ -70,7 +70,8 @@ class AgentConfig:
     parallel_tools: bool = True       # run consecutive independent READ tool calls concurrently (writes are never parallel)
     max_parallel_tools: int = 4
     tool_cache_ttl_s: float = 30.0    # TTL cache for idempotent read tools; 0 disables
-    llm_fallback: bool = True         # on exhausted retries try the other model tier, then hand off to a human
+    reroute_each_turn: bool = True    # re-run triage when the customer opens a NEW request mid-session (not when answering the agent)
+    llm_fallback: bool = True        # on exhausted retries try the other model tier, then hand off to a human
     handoff_on_llm_error: bool = False  # NON-transient provider errors (4xx, quota) -> safe human handoff instead of raising.
                                         # On in the API server; off for evals, which must see QuotaExhausted to stop a run.
 

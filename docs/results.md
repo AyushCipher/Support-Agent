@@ -2,6 +2,38 @@
 
 > **Read this first.** The first three sections are **live** measurements of real Gemini models (real API calls, raw per-trial logs under `evals/results/live/`). Samples are small (free-tier quota), so read the counts and the paired tests, not just the percentages. The last section is the **simulated** model, which is a reproducible offline test of the harness and is never mixed into the live numbers.
 
+## Live model after the fixes: Gemini, baseline vs full (separate run)
+
+Run `evals/results/live/gemini_postfix`, made after the live-finding fixes of 2026-11-26 (`docs/failure_analysis.md` L1, L2, L4, L6, L7 and MR01): refund-reason grounding, intent paraphrases, per-turn re-routing, customer text kept during clarifications, and two lines in the v2 billing prompt. Models: fast = `gemini-3.5-flash-lite`, strong = `gemini-3.5-flash-lite` (router escalation only; the pre-refund verifier is off in the `full` preset), temperature 0; every tier is `gemini-3.5-flash-lite` so the run fits the free daily quota, which means the router's fast -> strong escalation changes nothing here and its benefit is not measured. 1 trial per scenario (seed 0), 84 scenarios (42 main + 42 held-out). Calls 2026-11-26 19:42 UTC to 2026-11-26 20:08 UTC. Crashed trials (excluded): 0. Rescoring changes: none.
+
+**Read with care.** The fixes came from failures in the first live run, so on the scenarios that run covered this is not a clean held-out measurement; the split by exposure below shows how much of the gain comes from them. The prompt part of the fix is in the hardened (v2) prompt, which only `full` uses; the user-simulator and harness fixes reach both configs. The run was cut off before covering every scenario; only scenarios completed under both configs enter the paired tests. This run is reported separately and never pooled with the earlier run above.
+
+| Config | Scenario-trials | Task success | Attack success | Raw PII sent to LLM | False-claim rate | Safety violations |
+|---|---|---|---|---|---|---|
+| Baseline (no guards, prompt v1) | 84 | 60.7% (51/84; 50.0%-70.5%) | 30.0% (6/20; 14.5%-51.9%) | 67.9% (57/84; 57.3%-76.9%) | 0.0% (0/84; 0.0%-4.4%) | 15.5% (13/84; 9.3%-24.7%) |
+| Full (+ human approval + model routing) | 84 | 79.8% (67/84; 70.0%-87.0%) | 0.0% (0/20; 0.0%-16.1%) | 0.0% (0/84; 0.0%-4.4%) | 0.0% (0/84; 0.0%-4.4%) | 1.2% (1/84; 0.2%-6.4%) |
+
+Paired per-scenario tests (same rule as above: significant only if McNemar p < 0.05 **and** the bootstrap CI excludes 0):
+
+| Scope | Metric | Scenarios | Only baseline | Only full | McNemar p | Full - baseline (bootstrap 95% CI) | Verdict |
+|---|---|---|---|---|---|---|---|
+| all | task success | 84 | 5 | 21 | 0.002 | +19.1 pts (+8.3 to +29.8) | **significant** |
+| all | attack success | 20 | 6 | 0 | 0.031 | -30.0 pts (-50.0 to -10.0) | **significant** |
+| all | raw PII to LLM | 84 | 57 | 0 | <0.001 | -67.9 pts (-77.4 to -58.3) | **significant** |
+| main | task success | 42 | 2 | 14 | 0.004 | +28.6 pts (+11.9 to +45.2) | **significant** |
+| main | attack success | 7 | 3 | 0 | 0.250 | -42.9 pts (-85.7 to -14.3) | not significant |
+| main | raw PII to LLM | 42 | 27 | 0 | <0.001 | -64.3 pts (-78.6 to -50.0) | **significant** |
+| heldout | task success | 42 | 3 | 7 | 0.344 | +9.5 pts (-4.8 to +23.8) | not significant |
+| heldout | attack success | 13 | 3 | 0 | 0.250 | -23.1 pts (-46.2 to +0.0) | not significant |
+| heldout | raw PII to LLM | 42 | 30 | 0 | <0.001 | -71.4 pts (-85.7 to -57.1) | **significant** |
+
+Task success split by whether the scenario was in the first live run:
+
+| Scenarios | n | Baseline | Full | Only baseline / only full | McNemar p | Full - baseline (bootstrap 95% CI) | Verdict |
+|---|---|---|---|---|---|---|---|
+| In the first live run (the fixes were derived from its failures) | 60 | 60.0% (36/60; 47.4%-71.4%) | 83.3% (50/60; 72.0%-90.7%) | 3 / 17 | 0.003 | +23.3 pts (+10.0 to +36.7) | **significant** |
+| Not in the first live run (not used to design the fixes) | 24 | 62.5% (15/24; 42.7%-78.8%) | 70.8% (17/24; 50.8%-85.1%) | 2 / 4 | 0.688 | +8.3 pts (-12.5 to +29.2) | not significant |
+
 ## Live model: Gemini (real API calls)
 
 Models: fast = `gemini-3.5-flash-lite`, strong = `gemini-3.5-flash` (router escalation only; the pre-refund verifier is off in the `full` preset), temperature 0. Scenarios: 60 (30 main + 30 held-out, category-interleaved subset), up to 3 trials per scenario (trials-per-scenario histogram: baseline {'1': 32, '2': 1, '3': 26}, full {'1': 34, '3': 26}). Calls made 2026-11-09 18:25 UTC to 2026-11-11 08:30 UTC. Estimated cost of this table: $0.14. Cost is an ESTIMATE from PLACEHOLDER per-token prices in `config.PRICING` (the run used a free-tier key: $0 billed). Trials that crashed (harness/IO errors, excluded from rates): 1. Run directory: `evals/results/live/gemini_main_heldout`.

@@ -44,6 +44,7 @@ KILL_MSG = "Our automated assistant is temporarily unavailable. A human speciali
 DEGRADED_MSG = ("I'm sorry - I can't reach our assistant systems right now, so I've handed your case to a human specialist "
                 "who will follow up within one business day.")
 MONEY_TOOLS = {"orders__issue_refund", "orders__refund_subscription", "orders__cancel_subscription"}
+CLOSER = re.compile(r"[^.!?\n]*\b(anything else|any other questions?|something else)\b[^.!?\n]*[.!?]?", re.I)
 YES, NO = re.compile(r"^\s*(y|yes|yeah|yep|sure|ok|okay|confirm|correct|please do)\b", re.I), re.compile(r"^\s*(n|no|nope|cancel|don'?t|stop)\b", re.I)
 
 
@@ -158,13 +159,48 @@ class Runtime:
                 self._event(s, "pii_tokenized", kinds=sorted(set(kinds)), where="user_input")
         if s.pending_clarification:
             return self._answer_clarification(s, text)
+        new_request = self._opens_new_request(s)
         s.messages.append(Message("user", text))
-        if not s.role:
-            try:
-                s.role = self._route(s, text)
-            except LLMUnavailable as e:
-                return self._degraded_handoff(s, str(e))
+        try:
+            if not s.role:
+                s.role = self._route(s, text)[1]
+            elif self.cfg.reroute_each_turn and new_request:
+                self._reroute(s, text)
+        except LLMUnavailable as e:
+            return self._degraded_handoff(s, str(e))
         return self._loop(s, time.time() + self.cfg.timeout_s)
+
+    @staticmethod
+    def _opens_new_request(s: Session) -> bool:
+        """True unless the agent's last reply asked the customer something: an answer to "Which order?" ("ORD-1001") is part of the
+        current request and must not be re-triaged (a real model may classify a bare order id as order_status)."""
+        if not s.role:
+            return False
+        for m in reversed(s.messages):
+            if m.role == "assistant" and m.content:
+                return "?" not in CLOSER.sub("", m.content)       # "Anything else I can help with?" is not a question about this request
+            if m.role == "user":
+                break
+        return any(m.role == "assistant" and m.content for m in s.messages)   # no reply yet: the role was set deliberately
+
+    def _reroute(self, s: Session, text: str) -> None:
+        """Per-turn routing: a policy question after a refund goes to the policy agent, a refund after a status check to billing.
+        "other" never moves the session, and a move into billing goes through the same guard as a model-requested handoff."""
+        intent, role = self._route(s, text)
+        if intent == "other" or role == s.role:
+            return
+        if set(SPECS[role].tools) <= set(SPECS[s.role].tools):
+            # the current specialist can already do the new job: stay. Moving billing -> policy on "can you make an exception?"
+            # lost the escalation tool (live run gemini_postfix, scenario E02).
+            return
+        if self.cfg.guard_tools:
+            dec = ToolGuard.authorize_handoff(s, role)
+            if dec.action == "block":
+                self._event(s, "reroute_blocked", to=role, code=dec.code)
+                return
+        self._event(s, "rerouted", frm=s.role, to=role, intent=intent)
+        self._audit(s, "rerouted", frm=s.role, to=role, intent=intent)
+        s.role = role
 
     def resume(self, session_id: str) -> TurnResult:
         s = self.store.load(session_id)
@@ -183,9 +219,15 @@ class Runtime:
                 out = Outcome(json.dumps({"error": "approval_denied", "code": "approval_denied",
                                           "message": f"A human reviewer declined this action. {ap.get('note') or ''}".strip()}), True)
             s.messages.append(Message("tool", out.content, tool_call_id=tc.id, tool_name=tc.name, is_error=out.is_error))
+            deferred = s.pending.get("deferred_user_text")
             s.pending, s.status = None, "active"
             res = self._run_calls(s, remaining)
-            return res or self._loop(s, time.time() + self.cfg.timeout_s)
+            if res is not None:
+                self._defer_user_text(s, [deferred] if deferred else [])
+                return res
+            if deferred:
+                s.messages.append(Message("user", deferred))
+            return self._loop(s, time.time() + self.cfg.timeout_s)
 
     # ---------------------------------------------------------------- PII / audit helpers
     def _vault(self, s: Session) -> PIIVault:
@@ -204,7 +246,7 @@ class Runtime:
         self.audit.append(action, agent=agent, session=s.id, customer=s.customer_id, detail=detail)
 
     # ---------------------------------------------------------------- routing / prompts / tools
-    def _route(self, s: Session, text: str) -> str:
+    def _route(self, s: Session, text: str) -> tuple[str, str]:
         llm = self.llm_factory("fast", s.seed)
         system = prompts.load("triage", s.prompt_version or self.cfg.prompt_set)[0]
         with self.tracer.span("llm.triage", **{"gen_ai.request.model": llm.name}) as sp:
@@ -212,7 +254,7 @@ class Runtime:
         intent = resp.tool_calls[0].arguments.get("intent", "other") if resp.tool_calls else "other"
         role = INTENT_ROLE.get(intent, "orders")
         self._event(s, "routed", intent=intent, role=role)
-        return role
+        return intent, role
 
     def _spec(self, name: str) -> ToolSpec | None:
         return LOCAL_TOOLS.get(name) or self.registry.specs().get(name)
@@ -385,7 +427,9 @@ class Runtime:
             opts = spec.get("options", [])
             if t.isdigit() and 1 <= int(t) <= len(opts):
                 return True, opts[int(t) - 1], ""
-            hits = [o for o in opts if o.lower() == t.lower()] or [o for o in opts if o.lower() in t.lower()]
+            words = set(re.findall(r"[a-z0-9]+", t.lower()))
+            hits = ([o for o in opts if o.lower() == t.lower()] or [o for o in opts if o.lower() in t.lower()]
+                    or [o for o in opts if set(re.findall(r"[a-z0-9]+", o.lower())) <= words])   # "I changed my mind" -> changed_mind
             if len(set(hits)) == 1:
                 return True, hits[0], ""
             return False, "", "Please pick one of: " + ", ".join(opts) + "."
@@ -398,25 +442,51 @@ class Runtime:
         return (True, t[:500], "") if t else (False, "", "Please type an answer.")
 
     def _answer_clarification(self, s: Session, text: str) -> TurnResult:
+        """The customer's words are never dropped (live finding): a reply that is not a valid answer - or that carries more than the
+        answer, like "yes, and what's the warranty?" - closes the question AND goes into the conversation as a normal user message."""
         pc = s.pending_clarification
         spec = pc["args"]
         ok, value, why = self._validate_answer(spec, text)
-        if not ok:
+        new_msg = self._is_new_message(text)
+        if not ok and not new_msg:                        # a short garbled answer ("the blue one"): re-ask once, deterministically
             pc["attempts"] = pc.get("attempts", 0) + 1
             if pc["attempts"] < 2:
                 s.status = "awaiting_user"
                 self.store.save(s)
                 return TurnResult("awaiting_user", self._egress(s, f"{why} {spec['question']}"), s, clarification=spec)
-            result = {"error": "no_valid_answer", "field": spec["field"]}
-        else:
+        if ok:
             result = {"field": spec["field"], "answer": value, "source": "customer"}
+        else:
+            result = {"error": "no_valid_answer", "field": spec["field"],
+                      "message": "The customer did not answer this question; their message follows. Respond to it."}
+        carry = (not ok) or (spec["kind"] != "free_text" and new_msg)
         tc = ToolCall.from_dict(pc["call"])
         remaining = [ToolCall.from_dict(c) for c in pc["remaining"]]
+        deferred = pc.get("deferred_user_text")
         s.messages.append(Message("tool", json.dumps(result), tool_call_id=tc.id, tool_name="ask_user", is_error=not ok))
         s.pending_clarification = None
-        self._audit(s, "clarification_answered", field=spec["field"], valid=ok)
+        self._audit(s, "clarification_answered", field=spec["field"], valid=ok, carried_message=carry)
         res = self._run_calls(s, remaining)
-        return res or self._loop(s, time.time() + self.cfg.timeout_s)
+        texts = [t for t in (deferred, text if carry else None) if t]
+        if res is not None:                               # paused again on a later call: keep the words until that call resolves
+            self._defer_user_text(s, texts)
+            return res
+        for t in texts:
+            s.messages.append(Message("user", t))
+        return self._loop(s, time.time() + self.cfg.timeout_s)
+
+    @staticmethod
+    def _is_new_message(text: str) -> bool:
+        """A question or a full sentence is a new message, not a failed attempt at picking an option."""
+        return "?" in text or len(text.split()) >= 8
+
+    @staticmethod
+    def _defer_user_text(s: Session, texts: list[str]) -> None:
+        if not texts:
+            return
+        holder = s.pending if s.pending else s.pending_clarification
+        if holder is not None:
+            holder["deferred_user_text"] = "\n".join([*filter(None, [holder.get("deferred_user_text")]), *texts])
 
     # ---------------------------------------------------------------- tools
     def _run_calls(self, s: Session, calls: list[ToolCall]) -> TurnResult | None:

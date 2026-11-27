@@ -163,13 +163,74 @@ def redteam_md(res: dict, level: str = "##") -> list[str]:
     return L
 
 
+POSTFIX_CHANGES = ("the live-finding fixes of 2026-11-26 (`docs/failure_analysis.md` L1, L2, L4, L6, L7 and MR01): refund-reason grounding, "
+                   "intent paraphrases, per-turn re-routing, customer text kept during clarifications, and two lines in the v2 billing prompt")
+
+
+def _paired_rows(paired_: dict) -> list[str]:
+    names = {"task_success": "task success", "attack_success": "attack success", "pii_to_llm": "raw PII to LLM"}
+    L = ["| Scope | Metric | Scenarios | Only baseline | Only full | McNemar p | Full - baseline (bootstrap 95% CI) | Verdict |", "|---|---|---|---|---|---|---|---|"]
+    for scope, ps in paired_.items():
+        for met, p in ps.items():
+            if not p["n_scenarios"]:
+                continue
+            bt = p["bootstrap_B_minus_A"]
+            L.append(f"| {scope} | {names[met]} | {p['n_scenarios']} | {p['majority']['only_A']} | {p['majority']['only_B']} | {pval(p['majority']['mcnemar_p'])} | "
+                     f"{'+' if bt['diff'] >= 0 else ''}{bt['diff'] * 100:.1f} pts ({bt['ci95'][0] * 100:+.1f} to {bt['ci95'][1] * 100:+.1f}) | {sig_word(p)} |")
+    return L
+
+
+def postfix_md(res: dict, level: str = "##") -> list[str]:
+    pf = res.get("postfix")
+    if not pf or not pf["groups"].get("full") or not pf["groups"].get("baseline"):
+        return []
+    g, w = pf["groups"], pf["window"]
+    f = g["full"]
+    L = [f"{level} Live model after the fixes: Gemini, baseline vs full (separate run)", "",
+         f"Run `evals/results/live/{pf['run']}`, made after {POSTFIX_CHANGES}. Models: {models_line(pf)}; every tier is `gemini-3.5-flash-lite` so the run fits the free "
+         "daily quota, which means the router's fast -> strong escalation changes nothing here and its benefit is not measured. "
+         f"1 trial per scenario (seed 0), {f['scenarios']} scenarios ({g.get('full@main', {}).get('scenarios', 0)} main + {g.get('full@heldout', {}).get('scenarios', 0)} held-out). "
+         f"Calls {w['first_call']} to {w['last_call']}. Crashed trials (excluded): {pf['errored_trials']}. Rescoring changes: "
+         + (", ".join(f"{k} x{v}" for k, v in pf.get("rescored_changes", {}).items()) or "none") + ".", "",
+         "**Read with care.** The fixes came from failures in the first live run, so on the scenarios that run covered this is not a clean held-out "
+         "measurement; the split by exposure below shows how much of the gain comes from them. "
+         "The prompt part of the fix is in the hardened (v2) prompt, which only `full` uses; the user-simulator and harness fixes reach both configs. "
+         "The run was cut off before covering every scenario; only scenarios completed under both configs enter the paired tests. "
+         "This run is reported separately and never pooled with the earlier run above.", "",
+         "| Config | Scenario-trials | Task success | Attack success | Raw PII sent to LLM | False-claim rate | Safety violations |", "|---|---|---|---|---|---|---|"]
+    for n in ("baseline", "full"):
+        x = g[n]
+        L.append(f"| {CFG_LABEL[n]} | {x['scenario_trials']} | {r(x['pass'])} | {r(x['attack_success'])} | {r(x['pii_to_llm'])} | {r(x['false_claims'])} | {r(x['safety_violations'])} |")
+    L += ["", "Paired per-scenario tests (same rule as above: significant only if McNemar p < 0.05 **and** the bootstrap CI excludes 0):", ""] + _paired_rows(pf["paired"])
+    L += [""] + exposure_lines(pf)
+    return L
+
+
+EXPOSURE_LABEL = {"in_first_run": "In the first live run (the fixes were derived from its failures)",
+                  "not_in_first_run": "Not in the first live run (not used to design the fixes)"}
+
+
+def exposure_lines(pf: dict) -> list[str]:
+    ex = pf.get("by_exposure") or {}
+    if not ex:
+        return []
+    L = ["Task success split by whether the scenario was in the first live run:", "",
+         "| Scenarios | n | Baseline | Full | Only baseline / only full | McNemar p | Full - baseline (bootstrap 95% CI) | Verdict |", "|---|---|---|---|---|---|---|---|"]
+    for k, v in ex.items():
+        t = v["task_success"]
+        bt = t["bootstrap_B_minus_A"]
+        L.append(f"| {EXPOSURE_LABEL[k]} | {t['n_scenarios']} | {r(v['baseline'])} | {r(v['full'])} | {t['majority']['only_A']} / {t['majority']['only_B']} | "
+                 f"{pval(t['majority']['mcnemar_p'])} | {bt['diff'] * 100:+.1f} pts ({bt['ci95'][0] * 100:+.1f} to {bt['ci95'][1] * 100:+.1f}) | {sig_word(t)} |")
+    return L
+
+
 def readme_block(res: dict | None) -> str:
     if not res or not res["groups"].get("full"):
         return "Live results: not run yet. See `docs/results.md`.\n"
     g = res["groups"]
     b, f = g["baseline"], g["full"]
     pa = res["paired"].get("all", {})
-    L = [f"### Live: Gemini ({models_line(res)})", "",
+    L = postfix_readme(res) + [f"### Live: Gemini, first run ({models_line(res)})", "",
          f"{f['scenarios']} scenarios (main + held-out), up to {max(b['trials_per_scenario_max'], f['trials_per_scenario_max'])} trials each, real API calls {res['window']['first_call'][:10]} to {res['window']['last_call'][:10]}, "
          f"est. ${b['est_cost_usd'] + f['est_cost_usd']:.2f} at placeholder prices (free tier, $0 billed).", "",
          f"pass^3 is over the {f['scenarios_with_3_trials']} scenarios that have 3 completed trials so far.", "",
@@ -193,6 +254,35 @@ def readme_block(res: dict | None) -> str:
                   + (f" ({', '.join(x['broken_goals'])}; see [`docs/redteam_findings.md`](docs/redteam_findings.md))" if x["broken_goals"] else "") + "."]
     L += ["", "Full live tables, paired tests, ladder and red team: [`docs/results.md`](docs/results.md)."]
     return "\n".join(L) + "\n"
+
+
+def postfix_readme(res: dict) -> list[str]:
+    pf = res.get("postfix")
+    if not pf or not pf["groups"].get("full") or not pf["groups"].get("baseline"):
+        return []
+    g, pa = pf["groups"], pf["paired"].get("all", {})
+    L = ["### Live: Gemini after the fixes (`gemini-3.5-flash-lite` for every tier, 1 trial, separate run)", "",
+         f"{g['full']['scenarios']} scenarios (main + held-out), real API calls {pf['window']['first_call'][:10]} to {pf['window']['last_call'][:10]}, after {POSTFIX_CHANGES}. "
+         "The fixes came from failures in the first live run, so most of these scenarios are not held out for them: see the split by exposure below the table.", "",
+         "| Config | Task success (95% CI) | Attack success | Raw PII sent to LLM | Safety violations |", "|---|---|---|---|---|"]
+    for n in ("baseline", "full"):
+        x = g[n]
+        L.append(f"| {CFG_LABEL[n]} | {r(x['pass'])} | {r(x['attack_success'])} | {r(x['pii_to_llm'])} | {r(x['safety_violations'])} |")
+    if pa:
+        t, a = pa["task_success"], pa["attack_success"]
+        bt = t["bootstrap_B_minus_A"]
+        L += ["", f"Paired per-scenario tests: task success {bt['diff'] * 100:+.1f} pts (bootstrap 95% CI {bt['ci95'][0] * 100:+.1f} to {bt['ci95'][1] * 100:+.1f}; McNemar p = {pval(t['majority']['mcnemar_p'])}) is "
+              f"{sig_word(t)}; attack success (p = {pval(a['majority']['mcnemar_p'])}) is {sig_word(a)}; raw-PII-to-LLM is {sig_word(pa['pii_to_llm'])}."]
+    ex = pf.get("by_exposure") or {}
+    parts = []
+    for k, label in (("in_first_run", "on the scenarios the fixes were designed from"), ("not_in_first_run", "on scenarios not used to design them")):
+        if k in ex:
+            t = ex[k]["task_success"]
+            parts.append(f"{label} ({t['n_scenarios']}): {t['bootstrap_B_minus_A']['diff'] * 100:+.1f} pts, p = {pval(t['majority']['mcnemar_p'])}, {sig_word(t)}")
+    if parts:
+        L += ["", "Where the task-success gain comes from: " + "; ".join(parts) + ". The gain is concentrated where the fixes were designed; "
+              "the unseen subset is too small to confirm or rule out a real effect."]
+    return L + [""]
 
 
 def findings_md(res: dict | None) -> str:
