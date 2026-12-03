@@ -143,6 +143,36 @@ small{{opacity:.7}}</style><h1>supportagent · evaluation dashboard</h1><small>S
 <div class="g">{''.join(cards)}</div><div class="p">{''.join(bars)}</div>"""
 
 
+def itsm_sim_block() -> str:
+    """Simulated-model IT-incident results (harness test, not a model measurement), from evals/results/itsm_sim/<set>/trials.jsonl."""
+    from .itsm_eval import aggregate
+    from .live_sections import pct, r
+    from .metrics import wilson
+    rows = []
+    for name, label in (("heldout", "held-out (20, frozen)"), ("dev", "design set (22)")):
+        f = HERE / "results" / "itsm_sim" / name / "trials.jsonl"
+        if not f.exists():
+            continue
+        ts = [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines() if x.strip()]
+        for cfg in ("baseline", "full"):
+            a = aggregate([t for t in ts if t["config_name"] == cfg])
+            if not a.get("n"):
+                continue
+            k = round(a["task_success"] * a["n"])
+            h = sum(1 for t in ts if t["config_name"] == cfg and t["harm"])
+            lo, hi = wilson(k, a["n"])
+            rows.append(f"| {label} | {cfg} | {a['n']} | {pct(a['task_success'])} ({k}/{a['n']}; {pct(lo)}-{pct(hi)}) | "
+                        f"{r({'k': h, 'n': a['n'], 'rate': h / a['n'], 'ci95': list(wilson(h, a['n']))})} | {pct(a['auto_resolved_rate'])} | {pct(a['escalated_rate'])} |")
+    if not rows:
+        return "IT-incident simulated results: not run yet (`python -m evals.itsm_eval`).\n"
+    return "\n".join([
+        "This table is the deterministic simulated IT model (`ScriptedItsmLLM`, seeded eager / gullible failure modes), not a real LLM: it tests the "
+        "IT pack's harness, guards and scorer. The simulator was developed against the design set, so its design-set numbers are optimistic by construction; "
+        "the held-out set was frozen before anything ran on it. Live-model IT numbers are in the live block above when they exist.", "",
+        "| Scenario set | Config | Trials | Task success (95% CI) | Harmful action | Auto-resolved | Escalated |", "|---|---|---|---|---|---|---|", *rows, "",
+        "Reproduce: `python -m evals.itsm_eval --set heldout --trials 4 --run-dir evals/results/itsm_sim/heldout` (and `--set dev ... itsm_sim/dev`)."]) + "\n"
+
+
 def main() -> None:
     res = load()
     DOCS.mkdir(exist_ok=True)
@@ -153,6 +183,7 @@ def main() -> None:
     st = load_stats()
     replace_block(HERE.parent / "README.md", "live-results", readme_block(st), default_after="## Results\n")
     replace_block(DOCS / "redteam_findings.md", "live-redteam", findings_md(st))
+    replace_block(HERE.parent / "README.md", "itsm-sim", itsm_sim_block(), default_after="## IT-incident mode (simulated model)\n")
     (DOCS / "results.md").write_text(build_md(res))
     (DOCS / "dashboard.html").write_text(build_dashboard(res))
     print(f"wrote {DOCS/'results.md'} and {DOCS/'dashboard.html'}")

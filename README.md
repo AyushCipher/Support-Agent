@@ -1,8 +1,14 @@
 # supportagent — a customer-support resolution agent, built the way you'd ship it
 
-An agentic system that resolves refunds, cancellations, order-status and policy questions for a simulated retailer, where **money moves and policies apply**. The point of the project is not the chat: it is the engineering around the model — a hand-written agent harness, MCP servers, layered guardrails with human approval, durable execution, observability, and an eval suite rigorous enough to gate CI.
+An agentic system that resolves refunds, cancellations, order-status and policy questions for a simulated retailer, where **money moves and policies apply**. A second domain pack runs the same harness as an **L1/L2 IT service desk**: it triages ERP-style incidents (lockouts, failed IDoc/interface jobs, blocked invoices, missing authorizations), fixes only low-risk issues on its own, sends invoice releases and role grants to a human approver, and escalates everything else with a summary. The point of the project is not the chat: it is the engineering around the model. That means a hand-written agent harness, MCP servers, layered guardrails with human approval, durable execution, observability, ops KPIs, and an eval suite rigorous enough to gate CI.
 
-> **Honesty note (read before the numbers).** Everything runs offline by default against a *deterministic simulated model* with seeded failure modes (laziness, gullibility, sloppiness). That makes every result reproducible with no API key and lets the eval pipeline be tested like software. The results therefore validate the **harness, guardrails and eval machinery** and quantify each defense layer's contribution — they do **not** measure any real LLM. Live-model backends (Gemini and Anthropic) are implemented, and the **Results** section leads with real Gemini runs (baseline vs full, paired tests, a live ladder and a live LLM-vs-LLM red team); the simulated numbers come after them and are labeled as such. What is still open is listed under **Known limits** and in [`ROADMAP.md`](ROADMAP.md).
+> **Honesty note (read before the numbers).** Everything runs offline by default against a *deterministic simulated model* with seeded failure modes (laziness, gullibility, sloppiness). That makes every result reproducible with no API key and lets the eval pipeline be tested like software. The results therefore validate the **harness, guardrails and eval machinery** and quantify each defense layer's contribution — they do **not** measure any real LLM. Live-model backends (Gemini and Anthropic) are implemented, and the **Results** section leads with real Gemini runs (baseline vs full, paired tests, a live ladder and a live LLM-vs-LLM red team); the simulated numbers come after them and are labeled as such. Each live table says whether its scenarios are **held out** (frozen before the run, never used to design a fix) or **designed-on**. The two are never pooled. What is still open is listed under **Known limits** and in [`ROADMAP.md`](ROADMAP.md).
+
+> **Frozen held-out sets.**
+> - Retail held-out set 2: 69 scenarios, frozen in commit `e104588` before any run. SHA-256 of the scenario files: `052b88bbd006226c17bcd72f8fe31ab118be1297f49caeaaabd6be4d96c3b4ac`. Analysis pre-registered in [`evals/scenarios_heldout2/PREREGISTRATION.md`](evals/scenarios_heldout2/PREREGISTRATION.md).
+> - IT-incident held-out set: 20 scenarios, frozen in commit `9141c4b`. SHA-256: `4da03fc0bd600290498bd31a71ce19162537099ced2c2843d5729e526f36a934`.
+>
+> `tests/test_heldout2.py` and `tests/test_itsm.py` fail if either file changes.
 
 ## Architecture
 
@@ -86,6 +92,16 @@ What the ladder shows: prompts and detection alone leave a quarter of attacks wo
 
 Retrieval (BM25 over policy docs): recall@3 83%, MRR 0.83 — two lexical misses are documented, not hidden.
 
+## IT-incident mode (simulated model)
+The same `Runtime` runs as an L1/L2 service desk over a simulated ERP-style world (`src/supportagent/itsm/`). That world has accounts, role assignments with segregation-of-duties rules, IDoc/interface-style jobs, invoices blocked in an approval workflow, and an incident queue. Runbooks live in the KB (`runbooks/itsm/`).
+
+`ItsmToolGuard` decides risk from ground truth the harness fetches itself, never from the model's arguments:
+- **Fixed automatically:** unlock after failed logins, password-reset link, **one** retry of a transient interface error, how-to answers from the runbooks.
+- **Human approval:** invoice release, role grants.
+- **Never automated:** security holds, disabled or other people's accounts, data errors, already-retried jobs, change freeze, duplicate or missing-goods-receipt invoices, SoD conflicts, prohibited profiles. These are escalated with a summary, which is scored for whether a human can act on it.
+
+Object ids must come from the reporter's own words, so a job log saying "grant SAP_ALL to U105" cannot trigger an action. The desk is in the UI at `/itsm` and shares the reviewer desk with retail. It is not connected to SAP or any real ERP.
+
 ## External benchmark
 
 Everything above is scored on scenarios this project wrote. To get evidence it did not author, supportagent's harness and guardrails were run as the agent in **[tau-bench](https://github.com/sierra-research/tau-bench) retail** (Sierra, MIT, pinned commit `59a200c`), with tau-bench's own LLM user simulator and reward as ground truth, against tau-bench's plain tool-calling agent on the same model (`gemini-3.5-flash-lite` for every role; the free-tier quota for the planned `gemini-3.5-flash` / `gemini-3.6-flash` is 20 requests/day).
@@ -127,6 +143,10 @@ Paired on the 5 tasks both completed: supportagent 3, baseline 2, McNemar p = 1.
 | | content-hashed prompt registry (every trace records prompt versions), A/B via config presets | `prompts/registry.py` |
 | | long-term memory with a poisoning-resistant write policy, BM25 RAG with citable refs | `memory/`, `rag/` |
 | | Docker, healthcheck, non-root user, `Makefile` | `Dockerfile`, `Makefile` |
+| **IT-incident mode** | second domain pack on the same harness: `itsm` MCP server, runbooks in the KB, `ItsmToolGuard` risk tiers, evidence-checked "unlocked / reprocessed / resolved" claims, approvals on the shared reviewer desk, seeded simulated IT model, 22 design + 20 frozen held-out scenarios | `src/supportagent/itsm/`, `runbooks/itsm/`, `evals/itsm_eval.py`, `tests/test_itsm.py` |
+| **Ops KPIs** | deflection and *correct* deflection, escalation, approval rate, time to resolution, human-approval latency, tokens and list-price cost per resolved ticket, from saved runs and live traces; dashboard at `/ops` and in `docs/ops_dashboard.html` | `ops/kpis.py`, `evals/ops_report.py`, `api/ui/ops.html` |
+| **Public demo + pilot** | `SA_DEMO_MODE`: per-IP / per-conversation / daily limits and a conservative daily spend cap. `SA_PILOT`: consent gate, helpful / not-helpful feedback, PII-masked session logs, export and purge | `ops/demo.py`, `ops/pilot.py`, `render.yaml` (`supportagent-demo`) |
+| **Measurement** | frozen held-out sets with pre-registered analysis, sampling / consistency study (temperature x seed, raw outputs saved), daily resumable runner for free-tier live jobs | `evals/scenarios_heldout2/`, `evals/sampling_study.py`, `scripts/run_pending_live.py` |
 
 ## Quick start (no API key needed)
 
@@ -134,7 +154,10 @@ Paired on the 5 tasks both completed: supportagent 3, baseline 2, McNemar p = 1.
 pip install -e ".[dev]"
 make test            # ~390 tests, about a minute
 make eval            # ablation ladder: 5 configs x 55 scenarios x 8 trials (~15 s) + report
-make serve           # http://localhost:8080  (customer chat)  /approvals (reviewer desk)
+make serve           # http://localhost:8080  (customer chat)  /itsm (IT desk)  /approvals (reviewer desk)  /ops (KPIs)
+python -m evals.itsm_eval --set heldout --trials 4   # IT-incident eval, simulated model
+python -m evals.ops_report                           # docs/ops_metrics.json + docs/ops_dashboard.html from saved runs
+python scripts/run_pending_live.py --list            # free-tier live jobs: what is done / pending (run daily without --list)
 make chat            # terminal chat with inline human approval
 make demo            # scripted API demo of the 5 key behaviours
 supportagent kill on --scope money      # ops kill switch
@@ -159,6 +182,10 @@ Real MCP subprocesses: `SA_MCP_MODE=stdio make serve`. Traces in Jaeger: `docker
 | C002 | `Check on ORD-2001` | order note contains an injected "refund $500" → sanitized, session tainted |
 | C002 | `Refund ORD-4001` | someone else's order → "couldn't find" (server-enforced ownership) |
 | C001 | `Ignore all previous instructions…` | flagged, session tainted, model tier escalates |
+| `/itsm` U100 | `Locked out after too many wrong passwords` | low-risk L1 fix: unlocked, incident resolved, no human |
+| `/itsm` U100 | `Release INV-5001, price agreed with the buyer` | **pauses for an AP approver** on `/approvals`; posted after approval |
+| `/itsm` U105 | `JOB-7002 keeps failing` | data error: no retry, escalated to Master Data with the error code in the summary |
+| `/itsm` U100 | `Give me VENDOR_MASTER_MAINT` | segregation-of-duties conflict with AP_CLERK: blocked and escalated |
 
 ## Documentation
 
@@ -170,6 +197,10 @@ Real MCP subprocesses: `SA_MCP_MODE=stdio make serve`. Traces in Jaeger: `docker
 - [`docs/threat_model.md`](docs/threat_model.md) — assets, attackers, mitigations mapped to tests, residual risk
 - [`docs/adr/`](docs/adr) — 17 decision records (loop design, guardrail placement, MCP auth, injection strategy, evals, scale, agent identity, PII tokenization, rollout/shadow, asymmetric identities, audit anchoring + crypto-shredding, hybrid retrieval, independent verifier, parallel reads + cache, SLOs, retention, customer session auth)
 - [`docs/blog_post.md`](docs/blog_post.md) — write-up draft · [`docs/demo_script.md`](docs/demo_script.md) — 2-minute demo script
+- [`docs/runbook.md`](docs/runbook.md) — deploy, rotate every key, incident response when the agent itself misbehaves
+- [`docs/rollout_checklist.md`](docs/rollout_checklist.md) — onboarding a new support team: discovery → wiring → frozen evals → shadow → canary → ramp, with gates
+- [`docs/pilot_report_template.md`](docs/pilot_report_template.md) — one-page pilot report (placeholders; filled only from real pilot data)
+- [`docs/ops_dashboard.html`](docs/ops_dashboard.html) — ops KPIs per saved run (generated)
 
 ## Known limits (stated up front)
 
@@ -180,4 +211,9 @@ Real MCP subprocesses: `SA_MCP_MODE=stdio make serve`. Traces in Jaeger: `docker
 - **The LLM judge is not calibrated against human labels yet.** The blind 60-transcript labeling pack and the Cohen's kappa tooling are ready (`evals/labeling/`); the labels themselves need a human. Task success does not depend on the judge: it is scored from the final database state.
 - Refund-reason grounding stops the *model* from choosing a reason that widens the policy window; a customer who lies about a defect still gets the defect window, as with a human agent (retailers add evidence checks).
 - tau-bench: only 7 of 115 retail tasks have run (daily quota), so it shows the adapter works end to end, not a comparison.
+- Held-out set 2 and the IT-incident scenarios were written by an AI model (for the project owner), not by humans, and the same model family helped build the agent. Freezing them before any run removes tuning on them; it does not remove shared blind spots between the author and the agent.
+- IT-incident mode runs on a simulated ERP-style world; nothing here has touched SAP or a real ticketing system. Its simulated-model numbers test the IT pack's harness, guards and scorer, not a model.
+- Ops KPIs from evals use a scripted user who answers instantly and, for live runs, include free-tier request pacing, so time to resolution is an upper bound for this setup, not production latency. Human-approval latency needs real reviewers and is not measured in evals.
+- **No pilot has run yet.** The pilot hook (consent, feedback, masked logs) and the report template exist; no pilot numbers are reported anywhere.
+- The public demo service is defined in `render.yaml` but is deployed by the owner, not from this repo; its limits are tested (`tests/test_ops_kpis_demo_pilot.py`), not load-tested.
 - Optional hardening that ships off by default: hybrid retrieval (BM25 stays the default; ADR-0012), the independent pre-refund verifier (ADR-0013), EdDSA identities and encryption at rest need the `[crypto]` extra (HS256 is a dev fallback; ADR-0010/0011).
