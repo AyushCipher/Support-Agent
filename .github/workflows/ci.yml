@@ -31,6 +31,10 @@ jobs:
         run: python -m evals.live --dry-run --backend anthropic --set both --config baseline full --trials 1 --limit-scenarios 16 --mock-fault 7:429 11:529 --backoff-base 0 --run-dir evals/results/live/dryrun_ci
       - name: Adaptive red-team smoke (offline mutation search, small budget)
         run: python -m evals.redteam.adaptive --budget 25 --repeats 1 --workers 2 --out evals/results/redteam/adaptive_ci_smoke.json
+      - name: IT-incident eval, simulated model (design + frozen held-out set; harness check, not a model measurement)
+        run: |
+          python -m evals.itsm_eval --set dev --trials 2 --run-dir evals/results/itsm_sim_ci/dev
+          python -m evals.itsm_eval --set heldout --trials 2 --run-dir evals/results/itsm_sim_ci/heldout
       - name: Full ablation + held-out ladder + report (ubuntu only; regenerates docs/results.md from JSON)
         if: matrix.os == 'ubuntu-latest'
         run: |
@@ -49,6 +53,19 @@ jobs:
             evals/results/redteam/*.json
             evals/results/live/dryrun_ci/*.jsonl
             evals/results/live/dryrun_ci/run_meta.json
+  docker:
+    name: docker image builds and serves /healthz
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t supportagent:ci .
+      - name: smoke test (demo mode, simulated model)
+        run: |
+          docker run -d --name sa -p 8080:8080 -e SA_DEMO_MODE=1 -e SA_PUBLIC_DEMO=1 supportagent:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/api/ops > /dev/null
+          curl -fsS -X POST http://127.0.0.1:8080/api/itsm -H 'Content-Type: application/json'             -d '{"reporter_id":"U100","title":"Locked out","body":"Too many wrong passwords"}' | grep -q resolved
+          docker logs sa | tail -20
   live-eval:                                  # manual: real-model numbers; needs the ANTHROPIC_API_KEY and/or GEMINI_API_KEY repo secret
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

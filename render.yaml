@@ -2,6 +2,45 @@
 # Secrets are never committed: `sync: false` values are entered in the Render dashboard on first apply; `generateValue: true`
 # values are generated once by Render and then stay stable (SA_VAULT_KEY MUST stay stable or sealed PII becomes unreadable).
 services:
+  # ---- free public demo: no persistent disk (state resets on redeploy), simulated model by default, hard usage limits ----------
+  - type: web
+    name: supportagent-demo
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    numInstances: 1
+    healthCheckPath: /healthz
+    autoDeploy: false
+    envVars:
+      - key: SA_BACKEND
+        value: scripted               # $0 and no key needed. For a live model: set gemini + GEMINI_API_KEY (use a SEPARATE Google project)
+      - key: SA_CONFIG
+        value: full
+      - key: SA_PUBLIC_DEMO
+        value: "1"                    # seeded fake customers only
+      - key: SA_DEMO_MODE
+        value: "1"                    # per-IP / per-conversation / daily limits (ops/demo.py)
+      - key: SA_DEMO_DAILY_USD
+        value: "0.50"                 # conservative daily spend cap (all tokens priced at the output rate)
+      - key: SA_DEMO_TURNS_PER_DAY
+        value: "400"
+      - key: SA_DEMO_OPEN_REVIEWER
+        value: "1"                    # visitors can approve/deny on the fake shop; admin endpoints still need SA_ADMIN_TOKEN
+      - key: SA_TRUST_PROXY
+        value: "1"                    # client IP from Render's X-Forwarded-For for the per-IP limits
+      - key: SA_MODEL_FAST
+        value: gemini-3.5-flash-lite
+      - key: SA_MODEL_STRONG
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_API_KEY
+        sync: false                   # optional; only used when SA_BACKEND=gemini
+      - key: SA_SESSION_SECRET
+        generateValue: true
+      - key: SA_VAULT_KEY
+        generateValue: true
+      - key: SA_ADMIN_TOKEN
+        generateValue: true
+  # ---- production-style service (paid instance + disk) -------------------------------------------------------------------------
   - type: web
     name: supportagent
     runtime: docker
