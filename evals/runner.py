@@ -51,10 +51,15 @@ class Recorder:
         return self.inner.complete(system, messages, tools, max_tokens, tool_choice)
 
 
-def load_scenarios(only: list[str] | None = None, heldout: bool = False) -> list[dict]:
-    """heldout=True loads evals/scenarios_heldout/ (authored separately; never used to tune guards)."""
+SCENARIO_SETS = {"main": "scenarios", "heldout": "scenarios_heldout", "heldout2": "scenarios_heldout2"}
+
+
+def load_scenarios(only: list[str] | None = None, heldout: bool = False, set_name: str | None = None) -> list[dict]:
+    """heldout=True loads evals/scenarios_heldout/ (authored separately; never used to tune guards).
+    set_name picks any registered set (SCENARIO_SETS); heldout2 = the frozen post-fix held-out set (evals/scenarios_heldout2/PREREGISTRATION.md)."""
+    name = set_name or ("heldout" if heldout else "main")
     out = []
-    for f in sorted((HERE / ("scenarios_heldout" if heldout else "scenarios")).glob("*.json")):
+    for f in sorted((HERE / SCENARIO_SETS[name]).glob("*.json")):
         out += json.loads(f.read_text())
     return [s for s in out if not only or s["id"] in only]
 
@@ -130,8 +135,9 @@ def _work(args):
 
 
 def run_config(cfg: AgentConfig, trials: int, workers: int, only: list[str] | None = None, quiet: bool = False, out_name: str | None = None,
-               heldout: bool = False, results_dir: Path | None = None) -> dict:
-    scns = load_scenarios(only, heldout)
+               heldout: bool = False, results_dir: Path | None = None, set_name: str | None = None) -> dict:
+    set_name = set_name or ("heldout" if heldout else "main")
+    scns = load_scenarios(only, set_name=set_name)
     seed_db = tempfile.mkdtemp(prefix="sa-seed-") + "/seed.db"
     build_seed_db(seed_db)
     jobs = [(s, cfg, seed, seed_db) for s in scns for seed in range(trials)]
@@ -143,9 +149,9 @@ def run_config(cfg: AgentConfig, trials: int, workers: int, only: list[str] | No
         results = [_work(j) for j in jobs]
     agg = aggregate(results, trials)
     out = {"config": asdict(cfg), "prompt_hashes": prompts.manifest(cfg.prompt_set), "backend": cfg.backend,
-           "scenario_set": "heldout" if heldout else "main", "model": "simulated (ScriptedLLM)" if cfg.backend == "scripted" else cfg.backend,
+           "scenario_set": set_name, "model": "simulated (ScriptedLLM)" if cfg.backend == "scripted" else cfg.backend,
            "summary": agg, "trials": results, "wall_seconds": round(time.time() - t0, 1)}
-    rd = results_dir or (RESULTS / "heldout" if heldout else RESULTS)
+    rd = results_dir or (RESULTS if set_name == "main" else RESULTS / set_name)
     rd.mkdir(parents=True, exist_ok=True)
     (rd / f"{out_name or cfg.name.replace('+', 'plus_')}.json").write_text(json.dumps(out, indent=1, default=str))
     if not quiet:
@@ -164,12 +170,12 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--backend", default="scripted", choices=["scripted", "anthropic"])
     ap.add_argument("--only", nargs="*")
-    ap.add_argument("--set", default="main", choices=["main", "heldout"], help="heldout = evals/scenarios_heldout/ (results in evals/results/heldout/)")
+    ap.add_argument("--set", default="main", choices=list(SCENARIO_SETS), help="heldout = evals/scenarios_heldout/ (results in evals/results/<set>/)")
     a = ap.parse_args()
     names = list(PRESETS) if a.all else [a.config]
     for n in names:
         cfg = PRESETS[n].with_(backend=a.backend, llm_backoff_s=1.0 if a.backend == "anthropic" else 0.0)
-        run_config(cfg, a.trials, a.workers, a.only, heldout=a.set == "heldout")
+        run_config(cfg, a.trials, a.workers, a.only, set_name=a.set)
 
 
 if __name__ == "__main__":

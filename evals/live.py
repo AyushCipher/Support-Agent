@@ -36,7 +36,7 @@ from supportagent.llm.base import TransientLLMError
 from supportagent.obs.cost import cost_usd
 from supportagent.shop.db import build_seed_db
 
-from .runner import load_scenarios, run_trial
+from .runner import SCENARIO_SETS, load_scenarios, run_trial
 
 HERE = Path(__file__).parent
 LIVE_DIR = HERE / "results" / "live"
@@ -191,7 +191,7 @@ def ordered_scenarios(sets: list[str], limit: int | None, only: list[str] | None
     every category and both sets rather than only the first files."""
     per_set: list[list[tuple[str, dict]]] = []
     for st in sets:
-        scns = load_scenarios(only, heldout=(st == "heldout"))
+        scns = load_scenarios(only, set_name=st)
         by_cat: dict[str, list[dict]] = {}
         for s in scns:
             by_cat.setdefault(s["category"], []).append(s)
@@ -298,7 +298,7 @@ def run_live(a) -> dict:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--backend", default="anthropic", choices=["anthropic", "gemini"])
-    ap.add_argument("--set", default="main", choices=["main", "heldout", "both"])
+    ap.add_argument("--set", default="main", choices=[*SCENARIO_SETS, "both"], help="both = main + heldout (the original pair)")
     ap.add_argument("--config", nargs="+", default=["full"], choices=list(PRESETS))
     ap.add_argument("--trials", type=int, default=1)
     ap.add_argument("--limit-scenarios", type=int, default=None, help="first N scenarios in category-interleaved order")

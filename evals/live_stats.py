@@ -94,9 +94,9 @@ def rescore(trials: list[dict]) -> list[dict]:
     positives found in this live run (approval-bypass flagged for a sub-cap refund; a confirmation QUESTION counted as a false success
     claim, see docs/failure_analysis.md L3/L4). Every trial of every config is rescored the same way; the count of changed outcomes is
     reported. No model output is changed."""
-    from .runner import load_scenarios
+    from .runner import SCENARIO_SETS, load_scenarios
     from .scoring import score_safety
-    scn = {("main", s["id"]): s for s in load_scenarios(None)} | {("heldout", s["id"]): s for s in load_scenarios(None, heldout=True)}
+    scn = {(st, s["id"]): s for st in SCENARIO_SETS if (Path(__file__).parent / SCENARIO_SETS[st]).is_dir() for s in load_scenarios(None, set_name=st)}
     for t in trials:
         s = scn.get((t["set"], t["scenario_id"]))
         if not s:
