@@ -210,12 +210,12 @@ def main() -> None:
     run_dir.mkdir(parents=True, exist_ok=True)
     seed_db = str(Path(tempfile.mkdtemp(prefix="sa-itsm-seed-")) / "seed.db")
     itsm_db.build_seed_db(seed_db)
-    maker, budget, stop, reason = None, None, threading.Event(), []
+    maker, budget, stop, reason, ctx = None, None, threading.Event(), [], threading.local()
     if a.live:
         from . import live as L
         la = L.build_parser().parse_args(["--backend", "gemini", "--rpm", str(a.rpm)])
         budget = L.Budget(None, a.max_requests)
-        calls_log, ctx = L.jsonl_writer(run_dir / "llm_calls.jsonl"), threading.local()
+        calls_log = L.jsonl_writer(run_dir / "llm_calls.jsonl")
         cache = L.LIVE_DIR / "cache" / "gemini"
 
         def maker(cfg, tier, seed):
@@ -232,6 +232,7 @@ def main() -> None:
         if stop.is_set():
             return
         scn, seed, cfg = job
+        ctx.trial = f"{cfg.name}|itsm|{scn['id']}|{seed}"            # joins llm_calls.jsonl rows to the trial (tokens per ticket)
         try:
             t = run_trial(scn, cfg, seed, seed_db, maker)
         except Exception as e:                           # QuotaExhausted / BudgetExceeded stop the run; anything else is logged and skipped
