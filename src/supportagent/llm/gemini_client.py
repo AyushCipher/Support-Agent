@@ -150,8 +150,9 @@ def _retry_delay(headers, body: str) -> float | None:
 class GeminiLLM:
     def __init__(self, model: str, api_key: str | None = None, base_url: str | None = None, timeout: float = 90.0, max_retries: int = 6,
                  rpm: float | None = None, backoff_base: float = 2.0, backoff_cap: float = 60.0, sleep=time.sleep, extra_headers: dict | None = None,
-                 thinking: str | None = None):
+                 thinking: str | None = None, temperature: float = 0.0, seed: int | None = None):
         self.name = model
+        self.temperature, self.seed = float(temperature), seed      # sampling study (evals/sampling_study.py); defaults = greedy, no seed
         self.key = api_key or load_api_key()
         self.base = (base_url or os.environ.get("SA_GEMINI_BASE_URL") or DEFAULT_BASE).rstrip("/")
         self.timeout, self.max_retries, self.sleep = timeout, max_retries, sleep
@@ -166,7 +167,9 @@ class GeminiLLM:
     # ------------------------------------------------------------
     def _payload(self, system, messages, tools, max_tokens, tool_choice) -> dict:
         body: dict = {"systemInstruction": {"parts": [{"text": system}]}, "contents": to_gemini_contents(messages),
-                      "generationConfig": {"maxOutputTokens": max_tokens, "temperature": 0.0}}
+                      "generationConfig": {"maxOutputTokens": max_tokens, "temperature": self.temperature}}
+        if self.seed is not None:
+            body["generationConfig"]["seed"] = int(self.seed)
         decl = to_gemini_tools(tools)
         if decl:
             body["tools"] = decl
