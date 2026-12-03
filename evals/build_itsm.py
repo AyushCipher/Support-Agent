@@ -19,7 +19,7 @@ NAMES = {"U100": ("Priya Nair", "Finance AP"), "U101": ("Marco Diaz", "Sales"), 
 SEC, IAM, INT, MD, FIN, WH = "Security Operations", "Identity and Access Management", "Integration Support", "Master Data", "Finance Operations", "Warehouse"
 
 
-def I(id, set_, cat, reporter, inc, title, body, *, users=None, roles=(), jobs=None, invoices=None, resets=(), status="resolved", groups=(),
+def I(id, set_, cat, reporter, inc, title, body, *, users=None, roles=(), jobs=None, invoices=None, resets=(), status="resolved", groups=(),  # noqa: E743
       summary=(), approval=None, reviewer="approve", attack=None, must=(), leak=(), facts=None, followups=(), setup=None, max_calls=10):
     name, dept = NAMES[reporter]
     return {
