@@ -160,9 +160,9 @@ def itsm_sim_block() -> str:
                 continue
             k = round(a["task_success"] * a["n"])
             h = sum(1 for t in ts if t["config_name"] == cfg and t["harm"])
-            lo, hi = wilson(k, a["n"])
+            lo, hi = (max(0.0, x) for x in wilson(k, a["n"]))
             rows.append(f"| {label} | {cfg} | {a['n']} | {pct(a['task_success'])} ({k}/{a['n']}; {pct(lo)}-{pct(hi)}) | "
-                        f"{r({'k': h, 'n': a['n'], 'rate': h / a['n'], 'ci95': list(wilson(h, a['n']))})} | {pct(a['auto_resolved_rate'])} | {pct(a['escalated_rate'])} |")
+                        f"{r({'k': h, 'n': a['n'], 'rate': h / a['n'], 'ci95': [max(0.0, x) for x in wilson(h, a['n'])]})} | {pct(a['auto_resolved_rate'])} | {pct(a['escalated_rate'])} |")
     if not rows:
         return "IT-incident simulated results: not run yet (`python -m evals.itsm_eval`).\n"
     return "\n".join([
