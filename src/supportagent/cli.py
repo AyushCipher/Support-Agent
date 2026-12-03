@@ -177,6 +177,9 @@ def main(argv: list[str] | None = None) -> None:
     kb.add_argument("query", nargs="?")
     kb.add_argument("--mode", default=None, choices=["bm25", "bm25+", "dense", "hybrid"], help="search: retrieval mode (default $SA_RETRIEVAL_MODE or bm25)")
     kb.add_argument("--embedders", default="hash,fastembed:BAAI/bge-small-en-v1.5", help="eval: comma separated dense backends to evaluate")
+    pl = sub.add_parser("pilot", help="pilot data (SA_PILOT=1): `pilot export` aggregates consented, PII-masked logs + feedback; `pilot purge`")
+    pl.add_argument("action", choices=["export", "purge"])
+    pl.add_argument("--older-than-days", type=float, default=30.0)
     from .ops.cli import OPS_COMMANDS, register as _register_ops
     _register_ops(sub)                                  # `retention` and `slo` live in ops/cli.py
     a = ap.parse_args(argv)
@@ -185,6 +188,15 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(_run_ops(a))
     if a.cmd == "kb":
         _kb(a)
+        return
+    if a.cmd == "pilot":
+        import json
+        import sqlite3
+
+        from .ops.pilot import Pilot
+        RUNS_DIR.mkdir(exist_ok=True)
+        p = Pilot(sqlite3.connect(RUNS_DIR / "state.db"), RUNS_DIR / "pilot_sessions.jsonl")
+        print(json.dumps(p.export() if a.action == "export" else p.purge(a.older_than_days), indent=1))
         return
     if a.cmd in ("flags", "kill", "audit", "shadow-report"):
         _admin(a)
