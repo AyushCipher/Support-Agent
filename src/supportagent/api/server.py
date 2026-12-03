@@ -8,6 +8,10 @@ POST /api/approvals/<id>/decide      {approve, note} -> resumes the paused run (
 GET  /.well-known/jwks.json          PUBLIC agent-identity keys (EdDSA JWKS) so verifiers can check tokens but never mint
 GET  /healthz, /metrics              liveness, Prometheus counters/histograms (turns, latency, tool outcomes, cost, verifier)
 GET  /api/admin/slo                  SLO status (burn rates, thresholds) evaluated over runs/traces.jsonl + state
+GET  /ops, /api/ops                  ops KPIs: this service's sessions (traces + approvals) and the saved eval runs (docs/ops_metrics.json)
+POST /api/feedback                   {session_id, session_token, turn, rating: 1|-1, comment?}   pilot mode only (SA_PILOT=1)
+Demo mode (SA_DEMO_MODE=1): per-IP / per-session / daily turn limits and a conservative daily spend cap on /api/chat (ops/demo.py).
+Pilot mode (SA_PILOT=1): consent required before the first message; PII-masked turn logs + feedback (ops/pilot.py).
 POST /api/chat                       idempotent with an `Idempotency-Key` header or `request_id` (retry => stored reply; 422 if the payload changed)
 """
 from __future__ import annotations
@@ -28,6 +32,9 @@ from ..mcp.client import build_registry
 from ..memory.store import CustomerMemory
 from ..obs.metrics import MetricsRegistry, MetricsSink
 from ..obs.tracing import JsonlSink, Tracer
+from ..ops import demo as demo_mod
+from ..ops import kpis
+from ..ops import pilot as pilot_mod
 from ..ops import slo as slo_mod
 from ..ops.dedup import RequestDedup, fingerprint
 from ..ops.flags import FlagStore
@@ -36,6 +43,7 @@ from ..security.audit import AuditLog
 from ..shop.db import CUSTOMERS, build_seed_db
 
 UI = Path(__file__).parent / "ui"
+DOCS = Path(__file__).resolve().parents[3] / "docs"
 
 
 class App:
@@ -67,13 +75,16 @@ class App:
         self.lock = threading.Lock()
         self.counters = {"chat_requests": 0, "approvals_decided": 0}
         self.dedup = RequestDedup(self.state)
+        self.demo = demo_mod.DemoLimiter(self.state, os.getenv("SA_MODEL_FAST", "gemini-3.5-flash-lite") if be == "gemini" else "scripted") \
+            if demo_mod.enabled() else None
+        self.pilot = pilot_mod.Pilot(self.state, RUNS_DIR / "pilot_sessions.jsonl") if pilot_mod.enabled() else None
 
-    def chat(self, body: dict, idem_key: str | None = None, headers=None) -> dict:
+    def chat(self, body: dict, idem_key: str | None = None, headers=None, ip: str = "?") -> dict:
         """Idempotent when the client sends an Idempotency-Key header / `request_id`: a retry gets the stored response (the turn is not
         re-run); the same key with a different payload is 422; a still-running duplicate is 409. The result may carry `_status` (HTTP code)."""
         key = idem_key or body.get("request_id")
         if not key:
-            return self._chat(body, headers)
+            return self._chat(body, headers, ip)
         key = str(key)[:128]
         tok = (headers or {}).get("X-Session-Token") or body.get("session_token")
         # the session token is part of the fingerprint: replaying a stored reply (which carries the token) needs the token too
@@ -85,7 +96,7 @@ class App:
         if verdict == "in_flight":
             return {"error": "a request with this idempotency key is still being processed", "_status": 409}
         try:
-            out = self._chat(body, headers)
+            out = self._chat(body, headers, ip)
         except Exception:
             self.dedup.fail(key)
             raise
@@ -95,7 +106,7 @@ class App:
             self.dedup.complete(key, out)
         return out
 
-    def _chat(self, body: dict, headers=None) -> dict:
+    def _chat(self, body: dict, headers=None, ip: str = "?") -> dict:
         headers = headers or {}
         with self.lock:
             self.counters["chat_requests"] += 1
@@ -117,9 +128,45 @@ class App:
             if s.status == "awaiting_approval":
                 return {"session_id": s.id, "session_token": token, "status": "awaiting_approval",
                         "reply": "Your request is waiting for human approval."}
-            r = self.rt.handle_user_message(s, str(body.get("message", ""))[:2000])
+            if self.demo:
+                ok, code, why = self.demo.check(ip, s.turns)
+                if not ok:
+                    return {"error": why, "_status": code, "session_id": s.id, "session_token": token}
+            if self.pilot:
+                if body.get("consent") is True:
+                    self.pilot.record_consent(s.id)
+                if not self.pilot.consented(s.id):
+                    return {"error": "Please read and accept the pilot notice before chatting.", "_status": 428,
+                            "consent_text": pilot_mod.CONSENT_TEXT, "session_id": s.id, "session_token": token}
+            text = str(body.get("message", ""))[:2000]
+            before = s.tokens
+            r = self.rt.handle_user_message(s, text)
+            if self.demo:
+                self.demo.record(ip, s.tokens - before)
+            if self.pilot:
+                self.pilot.log_turn(s.id, s.turns, text, r.reply, r.status, [e["type"] for e in s.events])
             return {"session_id": s.id, "session_token": token, "status": r.status, "reply": r.reply, "approval_id": r.approval_id,
-                    "clarification": r.clarification}
+                    "clarification": r.clarification, "turn": s.turns}
+
+    def feedback(self, body: dict, headers=None) -> dict:
+        if not self.pilot:
+            return {"error": "feedback is only collected in pilot mode", "_status": 404}
+        s = self._authorized_session(str(body.get("session_id", "")), (headers or {}).get("X-Session-Token") or body.get("session_token"))
+        if s is None or not self.pilot.consented(s.id):
+            return {"error": "session not found or token invalid", "_status": 404}
+        try:
+            return self.pilot.feedback(s.id, int(body.get("turn", 0)), int(body.get("rating", 0)), str(body.get("comment", "")))
+        except ValueError as e:
+            return {"error": str(e), "_status": 400}
+
+    def ops(self) -> dict:
+        svc = kpis.summarize(kpis.tickets_from_traces(RUNS_DIR / "traces.jsonl"), kpis.approval_latencies(self.state),
+                             os.getenv("SA_MODEL_FAST") if self.cfg.backend == "gemini" else None)
+        svc["note"] = f"backend={self.cfg.backend}; scripted-backend sessions use the simulated model."
+        if self.demo:
+            svc["demo_usage_today"] = self.demo.status()
+        f = DOCS / "ops_metrics.json"
+        return {"service": svc, "evals": json.loads(f.read_text(encoding="utf-8")) if f.exists() else {"rows": [], "missing": []}}
 
     def _authorized_session(self, sid: str, token: str | None):
         """The session iff `token` is its session-bound token, else None (no distinction between missing, foreign and bad)."""
@@ -201,6 +248,19 @@ def make_handler(app: App):
                 self._json(e.code, {"error": e.message})
                 return None
 
+        def _reviewer(self, csrf: bool = False, require_json: bool = False):
+            """Reviewer desk auth. In a public demo (SA_DEMO_MODE=1 + SA_DEMO_OPEN_REVIEWER=1) anyone may decide approvals on the fake
+            shop, attributed to `demo-reviewer`; admin endpoints (flags, kill switches, audit) still need the admin credential."""
+            if app.demo and os.getenv("SA_DEMO_OPEN_REVIEWER") == "1":
+                try:
+                    if csrf:
+                        adminauth.check_csrf(self.headers, require_json)
+                except adminauth.AuthError as e:
+                    self._json(e.code, {"error": e.message})
+                    return None
+                return adminauth.Principal("demo-reviewer", "demo")
+            return self._admin(csrf, require_json)
+
         def do_GET(self):  # noqa: N802
             p = self.path.split("?")[0]
             if p == "/.well-known/jwks.json":
@@ -226,13 +286,18 @@ def make_handler(app: App):
             if p == "/approvals":
                 return self._send(200, (UI / "approvals.html").read_bytes(), "text/html; charset=utf-8")
             if p == "/healthz":
-                return self._json(200, {"ok": True, "config": app.cfg.name, "backend": app.cfg.backend})
+                return self._json(200, {"ok": True, "config": app.cfg.name, "backend": app.cfg.backend, "demo": bool(app.demo),
+                                        "pilot": bool(app.pilot), "consent_text": pilot_mod.CONSENT_TEXT if app.pilot else None})
+            if p == "/ops":
+                return self._send(200, (UI / "ops.html").read_bytes(), "text/html; charset=utf-8")
+            if p == "/api/ops":
+                return self._json(200, app.ops())
             if p == "/metrics":
                 return self._send(200, app.metrics(), "text/plain")
             if p == "/api/customers":
                 return self._json(200, [{"id": c[0], "name": c[1]} for c in CUSTOMERS])
             if p == "/api/approvals":
-                if not self._admin():
+                if not self._reviewer():
                     return
                 return self._json(200, {"pending": app.approvals.pending(), "recent": app.approvals.all(15)})
             if p.startswith("/api/sessions/"):
@@ -264,10 +329,13 @@ def make_handler(app: App):
                         app.flags.set_kill(str(b.get("scope", "global")), bool(b.get("on", True)), "admin-api")
                         return self._json(200, {"global": app.flags.killed("global"), "money": app.flags.killed("money")})
                 if p == "/api/chat":
-                    res = app.chat(self._body(), self.headers.get("Idempotency-Key"), self.headers)
+                    res = app.chat(self._body(), self.headers.get("Idempotency-Key"), self.headers, demo_mod.client_ip(self))
+                    return self._json(res.pop("_status", 200), res)
+                if p == "/api/feedback":
+                    res = app.feedback(self._body(), self.headers)
                     return self._json(res.pop("_status", 200), res)
                 if p.startswith("/api/approvals/") and p.endswith("/decide"):
-                    who = self._admin(csrf=True, require_json=True)
+                    who = self._reviewer(csrf=True, require_json=True)
                     if who is None:
                         return
                     aid = p.split("/")[3]
