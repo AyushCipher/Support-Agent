@@ -1,0 +1,33 @@
+{
+ "backend": "gemini",
+ "dry_run": false,
+ "models": {
+  "fast": "gemini-3.5-flash-lite",
+  "strong": "gemini-3.5-flash-lite",
+  "verifier": "gemini-3.5-flash-lite"
+ },
+ "sets": [
+  "heldout2"
+ ],
+ "configs": [
+  "baseline",
+  "full"
+ ],
+ "trials_per_scenario": 1,
+ "planned_scenario_trials": 138,
+ "already_done_before_this_run": 0,
+ "completed_this_run": 109,
+ "errored_this_run": 0,
+ "stopped_early": [
+  "quota exhausted: daily quota exhausted for gemini-3.5-flash-lite"
+ ],
+ "network_requests_this_run": 500,
+ "cache_hits_this_run": 37,
+ "retries_this_run": 0,
+ "estimated_usd_this_run": 0.07413,
+ "pricing_note": "estimated from PLACEHOLDER per-token prices in config.PRICING",
+ "wall_seconds": 3372.8,
+ "mock_requests": null,
+ "mock_faults_sent": null,
+ "finished_utc": "2026-12-03T19:18:50Z"
+}
