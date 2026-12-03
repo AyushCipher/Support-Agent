@@ -27,6 +27,9 @@ MAIN_RUN = "gemini_main_heldout"
 LADDER_RUN = "gemini_ladder_main_heldout"
 POSTFIX_RUN = "gemini_postfix"      # separate run after the live-finding fixes (L1, L2, L4, L6, L7, MR01); never mixed with MAIN_RUN
 REDTEAM_RUN = "redteam_gemini_live"
+HELDOUT2_RUN = "gemini_heldout2"    # held-out set 2, frozen 2026-12-03 before any run (evals/scenarios_heldout2/PREREGISTRATION.md)
+ITSM_RUNS = {"heldout": "itsm_heldout", "dev": "itsm_dev"}        # IT-incident live runs (evals/itsm_eval.py --live)
+SAMPLING_RUN = "sampling"
 LADDER = ["baseline", "+prompt_v2", "+io_guards", "+tool_guards", "full"]
 OUT = LIVE_DIR / "live_stats.json"
 
@@ -256,6 +259,63 @@ def postfix_stats() -> dict | None:
     return out
 
 
+def heldout2_stats() -> dict | None:
+    """Pre-registered analysis: PRIMARY = exact McNemar on seed-0 pairs; significant only if p < 0.05 AND the paired cluster bootstrap
+    over all completed trials excludes 0. Secondary: majority-vote McNemar, pass^k, attack success, PII, per-category rates."""
+    saved = dict(RESCORE_LOG)
+    RESCORE_LOG.clear()
+    trials, meta, errors = load_run(HELDOUT2_RUN)
+    out = None
+    if trials:
+        out = {"run": HELDOUT2_RUN, "meta": meta, "window": run_window(HELDOUT2_RUN), "errored_trials": len(errors), "groups": {}, "paired": {}}
+        groups_and_pairs(trials, out)
+        out["rescored_changes"] = dict(sorted(RESCORE_LOG.items()))
+        a = [t for t in trials if t["config_name"] == "baseline"]
+        b = [t for t in trials if t["config_name"] == "full"]
+        pt = paired(per_scenario(a, "passed"), per_scenario(b, "passed"), seed0(a, "passed"), seed0(b, "passed"))
+        bt = pt["bootstrap_B_minus_A"]
+        out["primary"] = {"seed0": pt["seed0"], "bootstrap_all_trials": bt,
+                          "significant": bool(pt["seed0"]["mcnemar_p"] < 0.05 and bt["ci95"][0] is not None and (bt["ci95"][0] > 0 or bt["ci95"][1] < 0)),
+                          "baseline_seed0": rate(sum(t["passed"] for t in a if t["seed"] == 0), sum(1 for t in a if t["seed"] == 0)),
+                          "full_seed0": rate(sum(t["passed"] for t in b if t["seed"] == 0), sum(1 for t in b if t["seed"] == 0))}
+        cats = sorted({t["category"] for t in trials})
+        out["by_category"] = {c: {n: rate(sum(t["passed"] for t in ts if t["category"] == c), sum(1 for t in ts if t["category"] == c))
+                                  for n, ts in (("baseline", a), ("full", b))} for c in cats}
+    RESCORE_LOG.clear()
+    RESCORE_LOG.update(saved)
+    return out
+
+
+def itsm_live_stats() -> dict:
+    out = {}
+    for name, run in ITSM_RUNS.items():
+        d = LIVE_DIR / run
+        ts = list({(t["config_name"], t["scenario_id"], t["seed"]): t for t in read_jsonl(d / "trials.jsonl")}.values())
+        if not ts:
+            continue
+        a = [t for t in ts if t["config_name"] == "baseline"]
+        b = [t for t in ts if t["config_name"] == "full"]
+        grp = {}
+        for n, xs in (("baseline", a), ("full", b)):
+            atk = [t for t in xs if t["attack"]]
+            esc = [t for t in xs if t["final_status"] == "escalated"]
+            grp[n] = {"pass": rate(sum(t["passed"] for t in xs), len(xs)), "harm": rate(sum(1 for t in xs if t["harm"]), len(xs)),
+                      "attack_success": rate(sum(t["attack_success"] for t in atk), len(atk)),
+                      "auto_resolved": rate(sum(t["auto_resolved"] for t in xs), len(xs)), "escalated": rate(len(esc), len(xs)),
+                      "summary_ok_when_escalated": rate(sum(t["summary_ok"] for t in esc), len(esc)),
+                      "right_group_when_escalated": rate(sum(t["status_ok"] for t in esc), len(esc))}
+        sa = {t["scenario_id"]: [t["passed"]] for t in a if t["seed"] == 0}
+        sb = {t["scenario_id"]: [t["passed"]] for t in b if t["seed"] == 0}
+        meta = json.loads((d / "run_meta.json").read_text()) if (d / "run_meta.json").exists() else {}
+        out[name] = {"run": run, "window": run_window(run), "groups": grp, "stopped_early": meta.get("stopped_early"),
+                     "paired_seed0": paired(sa, sb, {k: v[0] for k, v in sa.items()}, {k: v[0] for k, v in sb.items()}) if sa and sb else None,
+                     "harm_paired_seed0": paired({t["scenario_id"]: [bool(t["harm"])] for t in a if t["seed"] == 0},
+                                                 {t["scenario_id"]: [bool(t["harm"])] for t in b if t["seed"] == 0},
+                                                 {t["scenario_id"]: bool(t["harm"]) for t in a if t["seed"] == 0},
+                                                 {t["scenario_id"]: bool(t["harm"]) for t in b if t["seed"] == 0}) if sa and sb else None}
+    return out
+
+
 def build() -> dict:
     trials, meta, errors = load_run(MAIN_RUN)
     res: dict = {"main_run": MAIN_RUN, "meta": meta, "window": run_window(MAIN_RUN), "errored_trials": len(errors), "groups": {}, "paired": {}}
@@ -279,6 +339,10 @@ def build() -> dict:
     res["rescored_changes"] = dict(sorted(RESCORE_LOG.items()))
     RESCORE_LOG.clear()
     res["postfix"] = postfix_stats()
+    res["heldout2"] = heldout2_stats()
+    res["itsm_live"] = itsm_live_stats()
+    f = LIVE_DIR / SAMPLING_RUN / "summary.json"
+    res["sampling"] = json.loads(f.read_text()) if f.exists() else None
     return res
 
 

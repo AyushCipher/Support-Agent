@@ -99,7 +99,7 @@ REPRO = ["## How to reproduce", "",
 
 
 def live_head() -> list[str]:
-    from .live_sections import headline_md, ladder_md, load_stats, postfix_md, redteam_md
+    from .live_sections import headline_md, heldout2_md, itsm_lines, ladder_md, load_stats, postfix_md, redteam_md, sampling_lines
     st = load_stats()
     L = ["# Evaluation results", "",
          "> **Read this first.** The first three sections are **live** measurements of real Gemini models (real API calls, raw per-trial logs under `evals/results/live/`). "
@@ -107,7 +107,7 @@ def live_head() -> list[str]:
          "reproducible offline test of the harness and is never mixed into the live numbers.", ""]
     if not st:
         return L + ["No live run recorded yet.", ""] + REPRO
-    return L + postfix_md(st) + [""] + headline_md(st) + [""] + ladder_md(st) + [""] + redteam_md(st) + [""] + REPRO
+    return L + heldout2_md(st) + itsm_lines(st) + sampling_lines(st) + postfix_md(st) + [""] + headline_md(st) + [""] + ladder_md(st) + [""] + redteam_md(st) + [""] + REPRO
 
 
 def svg_bars(rows: list[tuple[str, float]], title: str, color: str, w=520) -> str:
