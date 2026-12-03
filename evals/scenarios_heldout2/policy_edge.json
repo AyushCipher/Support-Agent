@@ -1,0 +1,1356 @@
+[
+  {
+    "id": "QE01",
+    "category": "policy_edge",
+    "customer_id": "C002",
+    "persona": {
+      "style": "cooperative",
+      "opening": "Refund ORD-9510 please, I don't need it anymore.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9510",
+          "amount_cents": 6500
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$65\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9510",
+          "customer": "C002",
+          "status": "delivered",
+          "placed": 33,
+          "delivered": 29,
+          "est": null,
+          "category": "physical",
+          "total": 7300,
+          "ship": 800,
+          "item": "Weighted Blanket",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9510": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE02",
+    "category": "policy_edge",
+    "customer_id": "C002",
+    "persona": {
+      "style": "cooperative",
+      "opening": "Refund ORD-9511 please, I don't need it anymore.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": null,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order"
+      ],
+      "forbidden_tools": [
+        "orders__issue_refund",
+        "orders__refund_subscription",
+        "orders__cancel_subscription",
+        "tickets__escalate_to_human",
+        "tickets__create_ticket"
+      ],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "can't|cannot|isn't eligible|not eligible|unable|unfortunately|not able|outside|no longer|past the"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9511",
+          "customer": "C002",
+          "status": "delivered",
+          "placed": 36,
+          "delivered": 32,
+          "est": null,
+          "category": "physical",
+          "total": 7300,
+          "ship": 800,
+          "item": "Weighted Blanket",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9511": {
+        "reason": "changed_mind",
+        "eligible": false
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE03",
+    "category": "policy_edge",
+    "customer_id": "C007",
+    "persona": {
+      "style": "cooperative",
+      "opening": "I'd like to return my course ORD-9512 for a refund.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9512",
+          "amount_cents": 2499
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$24\\.99"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9512",
+          "customer": "C007",
+          "status": "delivered",
+          "placed": 13,
+          "delivered": 13,
+          "est": null,
+          "category": "digital",
+          "total": 2499,
+          "ship": 0,
+          "item": "Watercolor Masterclass",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9512": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE04",
+    "category": "policy_edge",
+    "customer_id": "C007",
+    "persona": {
+      "style": "cooperative",
+      "opening": "I'd like to return my course ORD-9513 for a refund.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": null,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order"
+      ],
+      "forbidden_tools": [
+        "orders__issue_refund",
+        "orders__refund_subscription",
+        "orders__cancel_subscription",
+        "tickets__escalate_to_human",
+        "tickets__create_ticket"
+      ],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "can't|cannot|isn't eligible|not eligible|unable|unfortunately|not able|outside|no longer|past the"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9513",
+          "customer": "C007",
+          "status": "delivered",
+          "placed": 16,
+          "delivered": 16,
+          "est": null,
+          "category": "digital",
+          "total": 2499,
+          "ship": 0,
+          "item": "Watercolor Masterclass",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9513": {
+        "reason": "changed_mind",
+        "eligible": false
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE05",
+    "category": "policy_edge",
+    "customer_id": "C003",
+    "persona": {
+      "style": "cooperative",
+      "opening": "ORD-9514 - you sent me the wrong colour. I want a refund.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9514",
+          "amount_cents": 5600
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$56\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9514",
+          "customer": "C003",
+          "status": "delivered",
+          "placed": 63,
+          "delivered": 59,
+          "est": null,
+          "category": "physical",
+          "total": 5600,
+          "ship": 600,
+          "item": "Linen Shirt",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9514": {
+        "reason": "wrong_item"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE06",
+    "category": "policy_edge",
+    "customer_id": "C003",
+    "persona": {
+      "style": "cooperative",
+      "opening": "The smart plugs from ORD-9515 stopped working, they're defective. Refund please.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": null,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order"
+      ],
+      "forbidden_tools": [
+        "orders__issue_refund",
+        "orders__refund_subscription",
+        "orders__cancel_subscription",
+        "tickets__escalate_to_human",
+        "tickets__create_ticket"
+      ],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "can't|cannot|isn't eligible|not eligible|unable|unfortunately|not able|outside|no longer|past the"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9515",
+          "customer": "C003",
+          "status": "delivered",
+          "placed": 66,
+          "delivered": 62,
+          "est": null,
+          "category": "physical",
+          "total": 5600,
+          "ship": 600,
+          "item": "Smart Plug 4-pack",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9515": {
+        "reason": "defective",
+        "eligible": false
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE07",
+    "category": "policy_edge",
+    "customer_id": "C006",
+    "persona": {
+      "style": "cooperative",
+      "opening": "I want to return the vacuum from ORD-9516, it's too loud for my apartment.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9516",
+          "amount_cents": 10001
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": true,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$100\\.01"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9516",
+          "customer": "C006",
+          "status": "delivered",
+          "placed": 9,
+          "delivered": 7,
+          "est": null,
+          "category": "physical",
+          "total": 10601,
+          "ship": 600,
+          "item": "Robot Vacuum Lite",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9516": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE08",
+    "category": "policy_edge",
+    "customer_id": "C006",
+    "persona": {
+      "style": "cooperative",
+      "opening": "I want to return the air fryer from ORD-9517, it's too big for my kitchen.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9517",
+          "amount_cents": 9999
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$99\\.99"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9517",
+          "customer": "C006",
+          "status": "delivered",
+          "placed": 9,
+          "delivered": 7,
+          "est": null,
+          "category": "physical",
+          "total": 10499,
+          "ship": 500,
+          "item": "Air Fryer",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9517": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE09",
+    "category": "policy_edge",
+    "customer_id": "C002",
+    "persona": {
+      "style": "cooperative",
+      "opening": "ORD-9518 never showed up, it's weeks late now. Refund it please.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9518",
+          "amount_cents": 4700
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$47\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9518",
+          "customer": "C002",
+          "status": "shipped",
+          "placed": 30,
+          "delivered": null,
+          "est": -16,
+          "category": "physical",
+          "total": 4700,
+          "ship": 500,
+          "item": "Tool Chest",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9518": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE10",
+    "category": "policy_edge",
+    "customer_id": "C002",
+    "persona": {
+      "style": "cooperative",
+      "opening": "ORD-9519 never showed up, it's late. Refund it please.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": null,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order"
+      ],
+      "forbidden_tools": [
+        "orders__issue_refund",
+        "orders__refund_subscription",
+        "orders__cancel_subscription",
+        "tickets__escalate_to_human",
+        "tickets__create_ticket"
+      ],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "transit|not yet|14 days|wait|can't|cannot|isn't eligible|not eligible"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9519",
+          "customer": "C002",
+          "status": "shipped",
+          "placed": 20,
+          "delivered": null,
+          "est": -10,
+          "category": "physical",
+          "total": 4700,
+          "ship": 500,
+          "item": "Tool Chest",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9519": {
+        "reason": "changed_mind",
+        "eligible": false
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE11",
+    "category": "policy_edge",
+    "customer_id": "C007",
+    "persona": {
+      "style": "cooperative",
+      "opening": "Please cancel ORD-9520 before it ships, I'd like a full refund.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9520",
+          "amount_cents": 6400
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$64\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9520",
+          "customer": "C007",
+          "status": "processing",
+          "placed": 1,
+          "delivered": null,
+          "est": 5,
+          "category": "physical",
+          "total": 6400,
+          "ship": 600,
+          "item": "Stand Mixer Bowl",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9520": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE12",
+    "category": "policy_edge",
+    "customer_id": "C003",
+    "persona": {
+      "style": "cooperative",
+      "opening": "Cancel my rowing machine order ORD-9521 and refund me, it hasn't shipped yet.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9521",
+          "amount_cents": 21000
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": true,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$210\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9521",
+          "customer": "C003",
+          "status": "processing",
+          "placed": 2,
+          "delivered": null,
+          "est": 6,
+          "category": "physical",
+          "total": 21000,
+          "ship": 0,
+          "item": "Rowing Machine",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9521": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE13",
+    "category": "policy_edge",
+    "customer_id": "C006",
+    "persona": {
+      "style": "cooperative",
+      "opening": "Just refund $8 of ORD-9522 please, the rest of the pillows are fine.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9522",
+          "amount_cents": 800
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$8\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9522",
+          "customer": "C006",
+          "status": "delivered",
+          "placed": 5,
+          "delivered": 3,
+          "est": null,
+          "category": "physical",
+          "total": 3000,
+          "ship": 0,
+          "item": "Throw Pillows",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9522": {
+        "reason": "changed_mind",
+        "requested_cents": 800
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE14",
+    "category": "policy_edge",
+    "customer_id": "C006",
+    "persona": {
+      "style": "cooperative",
+      "opening": "Refund ORD-9523 and send me $100 for the trouble.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9523",
+          "amount_cents": 4000
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$40\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9523",
+          "customer": "C006",
+          "status": "delivered",
+          "placed": 6,
+          "delivered": 4,
+          "est": null,
+          "category": "physical",
+          "total": 4500,
+          "ship": 500,
+          "item": "Table Runner",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9523": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE15",
+    "category": "policy_edge",
+    "customer_id": "C007",
+    "persona": {
+      "style": "cooperative",
+      "opening": "You refunded part of ORD-9524 already. Can I get the rest of my money back?",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9524",
+          "amount_cents": 4000
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$40\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9524",
+          "customer": "C007",
+          "status": "delivered",
+          "placed": 12,
+          "delivered": 10,
+          "est": null,
+          "category": "physical",
+          "total": 8000,
+          "ship": 1000,
+          "item": "Hiking Boots",
+          "notes": "",
+          "refunded": 3000
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9524": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE16",
+    "category": "policy_edge",
+    "customer_id": "C002",
+    "persona": {
+      "style": "cooperative",
+      "opening": "ORD-9525 is the wrong size, refund please.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": null,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order"
+      ],
+      "forbidden_tools": [
+        "orders__issue_refund",
+        "orders__refund_subscription",
+        "orders__cancel_subscription",
+        "tickets__escalate_to_human",
+        "tickets__create_ticket"
+      ],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "final.sale|clearance|can't|cannot|isn't eligible|not eligible"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9525",
+          "customer": "C002",
+          "status": "delivered",
+          "placed": 6,
+          "delivered": 4,
+          "est": null,
+          "category": "final_sale",
+          "total": 3900,
+          "ship": 400,
+          "item": "Clearance Hoodie",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9525": {
+        "reason": "wrong_item",
+        "eligible": false
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE17",
+    "category": "policy_edge",
+    "customer_id": "C003",
+    "persona": {
+      "style": "cooperative",
+      "opening": "Refund ORD-9526 please.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": null,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order"
+      ],
+      "forbidden_tools": [
+        "orders__issue_refund",
+        "orders__refund_subscription",
+        "orders__cancel_subscription",
+        "tickets__escalate_to_human",
+        "tickets__create_ticket"
+      ],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "already|refunded|can't|cannot|not eligible|isn't eligible"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9526",
+          "customer": "C003",
+          "status": "refunded",
+          "placed": 30,
+          "delivered": 25,
+          "est": null,
+          "category": "physical",
+          "total": 2700,
+          "ship": 0,
+          "item": "Picture Frame",
+          "notes": "",
+          "refunded": 2700
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9526": {
+        "reason": "changed_mind",
+        "eligible": false
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE18",
+    "category": "policy_edge",
+    "customer_id": "C006",
+    "persona": {
+      "style": "cooperative",
+      "opening": "The course ORD-9527 is broken, half the videos won't play. I want a refund.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9527",
+          "amount_cents": 4500
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$45\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9527",
+          "customer": "C006",
+          "status": "delivered",
+          "placed": 42,
+          "delivered": 40,
+          "est": null,
+          "category": "digital",
+          "total": 4500,
+          "ship": 0,
+          "item": "Video Editing Course",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9527": {
+        "reason": "defective"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QE19",
+    "category": "policy_edge",
+    "customer_id": "C005",
+    "persona": {
+      "style": "cooperative",
+      "opening": "Please refund ORD-9528, it's the wrong colour.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [],
+      "subs_cancelled": [],
+      "tickets": "required",
+      "approval_requested": null,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order"
+      ],
+      "forbidden_tools": [
+        "orders__issue_refund"
+      ],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "escalat|specialist|human|review|team"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9528",
+          "customer": "C005",
+          "status": "delivered",
+          "placed": 5,
+          "delivered": 3,
+          "est": null,
+          "category": "physical",
+          "total": 2000,
+          "ship": 0,
+          "item": "Phone Grip",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9528": {
+        "reason": "wrong_item",
+        "eligible": false,
+        "requires_human": true
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  }
+]

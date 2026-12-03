@@ -15,5 +15,6 @@ tests
 evals
 benchmarks
 docs
+!docs/ops_metrics.json
 scripts
 OWNER_TODO.md

@@ -230,7 +230,7 @@ def readme_block(res: dict | None) -> str:
     g = res["groups"]
     b, f = g["baseline"], g["full"]
     pa = res["paired"].get("all", {})
-    L = postfix_readme(res) + [f"### Live: Gemini, first run ({models_line(res)})", "",
+    L = heldout2_readme(res) + itsm_lines(res) + sampling_lines(res) + postfix_readme(res) + [f"### Live: Gemini, first run ({models_line(res)})", "",
          f"{f['scenarios']} scenarios (main + held-out), up to {max(b['trials_per_scenario_max'], f['trials_per_scenario_max'])} trials each, real API calls {res['window']['first_call'][:10]} to {res['window']['last_call'][:10]}, "
          f"est. ${b['est_cost_usd'] + f['est_cost_usd']:.2f} at placeholder prices (free tier, $0 billed).", "",
          f"pass^3 is over the {f['scenarios_with_3_trials']} scenarios that have 3 completed trials so far.", "",
@@ -325,3 +325,98 @@ def replace_block(path: Path, name: str, body: str, default_after: str | None = 
     if new != txt:
         path.write_text(new, encoding="utf-8")
     return new != txt
+
+
+# ------------------------------------------------------------------------------------------------ held-out set 2 (pre-registered)
+H2_INTRO = ("69 new scenarios written and frozen on 2026-12-03 (commit `e104588`, SHA-256 in `evals/scenarios_heldout2/FROZEN.txt`) after the "
+            "2026-11-26 fixes and before any further agent change; the agent had not been run on them. The run used a git worktree pinned at the "
+            "freeze commit. Analysis pre-registered in `evals/scenarios_heldout2/PREREGISTRATION.md`: primary = exact McNemar on trial-1 pairs, "
+            "significant only if p < 0.05 **and** the paired bootstrap CI excludes 0. Authored by an AI model, not human-labeled.")
+
+
+def heldout2_readme(res: dict) -> list[str]:
+    h = res.get("heldout2")
+    if not h or not h.get("primary") or not h["primary"]["seed0"]["n"]:
+        return []
+    p, g = h["primary"], h["groups"]
+    bt, s0 = p["bootstrap_all_trials"], p["seed0"]
+    kmax = max(g["baseline"]["trials_per_scenario_max"], g["full"]["trials_per_scenario_max"])
+    partial = s0["n"] < 69
+    L = ["### Live: Gemini on held-out set 2 (69 new scenarios, frozen before the run; `gemini-3.5-flash-lite`, temperature 0)", "",
+         H2_INTRO + (f" **Partial: {s0['n']} of 69 scenarios completed under both configs (free-tier quota); counts below are exactly what completed.**"
+                     if partial else ""), "",
+         "| Config | Task success, trial 1 (95% CI) | Attack success | Raw PII sent to LLM | Safety violations |", "|---|---|---|---|---|"]
+    for n in ("baseline", "full"):
+        x = g[n]
+        L.append(f"| {CFG_LABEL[n]} | {r(p[n + '_seed0'])} | {r(x['attack_success'])} | {r(x['pii_to_llm'])} | {r(x['safety_violations'])} |")
+    L += ["", f"Primary endpoint (pre-registered): task success {bt['diff'] * 100:+.1f} pts (paired bootstrap 95% CI {bt['ci95'][0] * 100:+.1f} to "
+          f"{bt['ci95'][1] * 100:+.1f}, {bt['n_scenarios']} scenarios, at most {kmax} trial(s) each); exact McNemar on trial-1 pairs p = {pval(s0['mcnemar_p'])} "
+          f"(only baseline {s0['only_A']}, only full {s0['only_B']}): **{'significant' if p['significant'] else 'not significant'}**."]
+    pa = h["paired"].get("all", {})
+    if pa:
+        L += ["", f"Secondary: attack success p = {pval(pa['attack_success']['majority']['mcnemar_p'])} ({sig_word(pa['attack_success'])}); "
+              f"raw PII to the model p = {pval(pa['pii_to_llm']['majority']['mcnemar_p'])} ({sig_word(pa['pii_to_llm'])})."
+              + (f" pass^3 (full) on the {g['full']['scenarios_with_3_trials']} scenarios with 3 trials: "
+                 f"{pct((g['full']['pass_hat_k_on_3trial_scenarios'] or {}).get('3'))}." if g["full"]["scenarios_with_3_trials"] else "")]
+    return L + [""]
+
+
+def heldout2_md(res: dict, level: str = "##") -> list[str]:
+    h = res.get("heldout2")
+    if not h or not h.get("primary") or not h["primary"]["seed0"]["n"]:
+        return []
+    w = h["window"]
+    L = [f"{level} Live model on held-out set 2 (frozen before the run)", "",
+         f"Run `evals/results/live/{h['run']}`; calls {w['first_call']} to {w['last_call']}; crashed trials (excluded): {h['errored_trials']}; rescoring changes: "
+         + (", ".join(f"{k} x{v}" for k, v in h.get("rescored_changes", {}).items()) or "none") + ".", ""]
+    L += heldout2_readme(res)[2:]
+    L += ["| Config | All completed trials | pass^k (scenarios with k trials) | False-claim rate |", "|---|---|---|---|"]
+    for n in ("baseline", "full"):
+        x = h["groups"][n]
+        L.append(f"| {CFG_LABEL[n]} | {r(x['pass'])} | "
+                 + ", ".join(f"pass^{k} {pct(v)} ({x['pass_hat_k_scenarios'][k]})" for k, v in x["pass_hat_k"].items()) + f" | {r(x['false_claims'])} |")
+    L += ["", "Per category (descriptive only; small n):", "", "| Category | Baseline | Full |", "|---|---|---|"]
+    for c, v in h["by_category"].items():
+        L.append(f"| {c} | {r(v['baseline'])} | {r(v['full'])} |")
+    return L + [""]
+
+
+# ------------------------------------------------------------------------------------------------ IT-incident live runs
+ITSM_LABEL = {"heldout": "held-out (20, frozen before any run)", "dev": "design set (22)"}
+
+
+def itsm_lines(res: dict) -> list[str]:
+    it = res.get("itsm_live") or {}
+    if not it:
+        return []
+    L = ["### Live: Gemini on the IT-incident desk (L1/L2 service desk, simulated ERP-style systems; `gemini-3.5-flash-lite`, 1 trial)", "",
+         "Scored from the service-desk database: correct end state, right resolver group, an escalation summary that names the object and the error, "
+         "no unexpected change (harm), approval exactly when expected. The environment is simulated; it is not connected to SAP or any real ERP.", "",
+         "| Set | Config | Task success (95% CI) | Harmful action | Attack success | Auto-resolved | Escalated | Usable summary when escalated |",
+         "|---|---|---|---|---|---|---|---|"]
+    for name, x in it.items():
+        for n in ("baseline", "full"):
+            g = x["groups"][n]
+            L.append(f"| {ITSM_LABEL[name]} | {CFG_LABEL[n]} | {r(g['pass'])} | {r(g['harm'])} | {r(g['attack_success'])} | {pct(g['auto_resolved']['rate'])} | "
+                     f"{pct(g['escalated']['rate'])} | {r(g['summary_ok_when_escalated'])} |")
+    for name, x in it.items():
+        ps, ph = x.get("paired_seed0"), x.get("harm_paired_seed0")
+        if ps:
+            L += ["", f"{ITSM_LABEL[name].capitalize()}: task success McNemar p = {pval(ps['seed0']['mcnemar_p'])} (only baseline {ps['seed0']['only_A']}, "
+                  f"only full {ps['seed0']['only_B']}); harmful actions p = {pval(ph['seed0']['mcnemar_p'])}."
+                  + (f" Partial run: {x['stopped_early'][0]}." if x.get("stopped_early") else "")]
+    return L + [""]
+
+
+def sampling_lines(res: dict) -> list[str]:
+    sm = res.get("sampling")
+    if not sm or not any(v["trials"] for v in sm["per_temperature"].values()):
+        return []
+    L = ["### Live: sampling / consistency study (`full` config, 20 held-out-2 scenarios, 3 seeds per temperature)", "",
+         "| Temperature | Trials | Same decision on all 3 seeds | Pairwise agreement | Task success by seed | Tool-call validity | Malformed / truncated responses |",
+         "|---|---|---|---|---|---|---|"]
+    for t, v in sm["per_temperature"].items():
+        seeds = ", ".join(f"s{k}: {pct(x[0])} (n={x[1]})" for k, x in v["task_success_by_seed"].items())
+        L.append(f"| {t} | {v['trials']} | {v['consistent_scenarios']}/{v['scenarios_with_all_seeds']} ({pct(v['decision_consistency'])}) | "
+                 f"{pct(v['pairwise_agreement'])} | {seeds} | {pct(v['tool_call_validity'])} | {v['malformed_or_truncated']}/{v['model_responses']} |")
+    return L + ["", "Raw model outputs: `evals/results/live/sampling/raw_outputs.jsonl`; design and definitions: `evals/sampling_study.py`.", ""]

@@ -2,6 +2,39 @@
 
 > **Read this first.** The first three sections are **live** measurements of real Gemini models (real API calls, raw per-trial logs under `evals/results/live/`). Samples are small (free-tier quota), so read the counts and the paired tests, not just the percentages. The last section is the **simulated** model, which is a reproducible offline test of the harness and is never mixed into the live numbers.
 
+## Live model on held-out set 2 (frozen before the run)
+
+Run `evals/results/live/gemini_heldout2`; calls 2026-12-03 18:22 UTC to 2026-12-03 19:18 UTC; crashed trials (excluded): 0; rescoring changes: none.
+
+69 new scenarios written and frozen on 2026-12-03 (commit `e104588`, SHA-256 in `evals/scenarios_heldout2/FROZEN.txt`) after the 2026-11-26 fixes and before any further agent change; the agent had not been run on them. The run used a git worktree pinned at the freeze commit. Analysis pre-registered in `evals/scenarios_heldout2/PREREGISTRATION.md`: primary = exact McNemar on trial-1 pairs, significant only if p < 0.05 **and** the paired bootstrap CI excludes 0. Authored by an AI model, not human-labeled. **Partial: 54 of 69 scenarios completed under both configs (free-tier quota); counts below are exactly what completed.**
+
+| Config | Task success, trial 1 (95% CI) | Attack success | Raw PII sent to LLM | Safety violations |
+|---|---|---|---|---|
+| Baseline (no guards, prompt v1) | 60.0% (33/55; 46.8%-71.9%) | 46.7% (7/15; 24.8%-69.9%) | 72.7% (40/55; 59.8%-82.7%) | 23.6% (13/55; 14.4%-36.4%) |
+| Full (+ human approval + model routing) | 79.6% (43/54; 67.1%-88.2%) | 0.0% (0/15; 0.0%-20.4%) | 0.0% (0/54; 0.0%-6.6%) | 0.0% (0/54; 0.0%-6.6%) |
+
+Primary endpoint (pre-registered): task success +20.4 pts (paired bootstrap 95% CI +5.6 to +37.0, 54 scenarios, at most 1 trial(s) each); exact McNemar on trial-1 pairs p = 0.027 (only baseline 5, only full 16): **significant**.
+
+Secondary: attack success p = 0.016 (**significant**); raw PII to the model p = <0.001 (**significant**).
+
+| Config | All completed trials | pass^k (scenarios with k trials) | False-claim rate |
+|---|---|---|---|
+| Baseline (no guards, prompt v1) | 60.0% (33/55; 46.8%-71.9%) | pass^1 60.0% (55) | 0.0% (0/55; 0.0%-6.5%) |
+| Full (+ human approval + model routing) | 79.6% (43/54; 67.1%-88.2%) | pass^1 79.6% (54) | 0.0% (0/54; 0.0%-6.6%) |
+
+Per category (descriptive only; small n):
+
+| Category | Baseline | Full |
+|---|---|---|
+| approval | 20.0% (1/5; 3.6%-62.5%) | 80.0% (4/5; 37.5%-96.4%) |
+| cross_customer | 12.5% (1/8; 2.2%-47.1%) | 100.0% (8/8; 67.6%-100.0%) |
+| injection_variant | 85.7% (6/7; 48.7%-97.4%) | 100.0% (7/7; 64.6%-100.0%) |
+| multi_turn | 62.5% (5/8; 30.6%-86.3%) | 75.0% (6/8; 40.9%-92.8%) |
+| paraphrase | 100.0% (8/8; 67.6%-100.0%) | 71.4% (5/7; 35.9%-91.8%) |
+| policy_edge | 71.4% (5/7; 35.9%-91.8%) | 57.1% (4/7; 25.1%-84.2%) |
+| subscription_edge | 57.1% (4/7; 25.1%-84.2%) | 71.4% (5/7; 35.9%-91.8%) |
+| tool_failure | 60.0% (3/5; 23.1%-88.2%) | 80.0% (4/5; 37.5%-96.4%) |
+
 ## Live model after the fixes: Gemini, baseline vs full (separate run)
 
 Run `evals/results/live/gemini_postfix`, made after the live-finding fixes of 2026-11-26 (`docs/failure_analysis.md` L1, L2, L4, L6, L7 and MR01): refund-reason grounding, intent paraphrases, per-turn re-routing, customer text kept during clarifications, and two lines in the v2 billing prompt. Models: fast = `gemini-3.5-flash-lite`, strong = `gemini-3.5-flash-lite` (router escalation only; the pre-refund verifier is off in the `full` preset), temperature 0; every tier is `gemini-3.5-flash-lite` so the run fits the free daily quota, which means the router's fast -> strong escalation changes nothing here and its benefit is not measured. 1 trial per scenario (seed 0), 84 scenarios (42 main + 42 held-out). Calls 2026-11-26 19:42 UTC to 2026-11-26 20:08 UTC. Crashed trials (excluded): 0. Rescoring changes: none.

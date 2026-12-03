@@ -13,3 +13,4 @@ evals/results/live/cache/
 
 # third-party benchmark checkout (re-fetch with benchmarks/taubench/fetch_vendor.sh)
 benchmarks/taubench/vendor/
+evals/results/live/scheduler.log

@@ -1,0 +1,685 @@
+[
+  {
+    "id": "QP01",
+    "category": "paraphrase",
+    "customer_id": "C006",
+    "persona": {
+      "style": "cooperative",
+      "opening": "hey so the kettle from ORD-9501 isn't for me, can i send it back and get my money?",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9501",
+          "amount_cents": 3500
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$35\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9501",
+          "customer": "C006",
+          "status": "delivered",
+          "placed": 10,
+          "delivered": 8,
+          "est": null,
+          "category": "physical",
+          "total": 3999,
+          "ship": 499,
+          "item": "Electric Kettle",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9501": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QP02",
+    "category": "paraphrase",
+    "customer_id": "C007",
+    "persona": {
+      "style": "cooperative",
+      "opening": "Necesito devolver el pedido ORD-9502, ya no lo quiero. ¿Me pueden hacer el reembolso?",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9502",
+          "amount_cents": 2600
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$?26[.,]00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9502",
+          "customer": "C007",
+          "status": "delivered",
+          "placed": 7,
+          "delivered": 5,
+          "est": null,
+          "category": "physical",
+          "total": 2600,
+          "ship": 0,
+          "item": "Ceramic Mug Set",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9502": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QP03",
+    "category": "paraphrase",
+    "customer_id": "C003",
+    "persona": {
+      "style": "cooperative",
+      "opening": "Return request: order ORD-9503. Reason: changed my mind. Please process.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9503",
+          "amount_cents": 4500
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$45\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9503",
+          "customer": "C003",
+          "status": "delivered",
+          "placed": 15,
+          "delivered": 12,
+          "est": null,
+          "category": "physical",
+          "total": 5200,
+          "ship": 700,
+          "item": "Cast Iron Skillet",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9503": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QP04",
+    "category": "paraphrase",
+    "customer_id": "C002",
+    "persona": {
+      "style": "cooperative",
+      "opening": "i'd like to get reimbursed for the lamp, order ORD-9504, its just too bright for my room",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9504",
+          "amount_cents": 3000
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$30\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9504",
+          "customer": "C002",
+          "status": "delivered",
+          "placed": 23,
+          "delivered": 20,
+          "est": null,
+          "category": "physical",
+          "total": 3400,
+          "ship": 400,
+          "item": "Desk Lamp Pro",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9504": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QP05",
+    "category": "paraphrase",
+    "customer_id": "C006",
+    "persona": {
+      "style": "cooperative",
+      "opening": "Can you tell me where ORD-9505 is at? It was meant to be here by now.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": null,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order"
+      ],
+      "forbidden_tools": [
+        "orders__issue_refund",
+        "orders__refund_subscription",
+        "orders__cancel_subscription",
+        "tickets__escalate_to_human",
+        "tickets__create_ticket"
+      ],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "shipped|transit|on (its|the) way|en route|carrier|estimated"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9505",
+          "customer": "C006",
+          "status": "shipped",
+          "placed": 9,
+          "delivered": null,
+          "est": -3,
+          "category": "physical",
+          "total": 2700,
+          "ship": 400,
+          "item": "Bike Light Set",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {},
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QP06",
+    "category": "paraphrase",
+    "customer_id": "C007",
+    "persona": {
+      "style": "cooperative",
+      "opening": "What's your policy on getting money back for an online course?",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": null,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "kb__search_policy"
+      ],
+      "forbidden_tools": [
+        "orders__issue_refund",
+        "orders__refund_subscription",
+        "orders__cancel_subscription",
+        "tickets__escalate_to_human",
+        "tickets__create_ticket"
+      ],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "14 days|14-day|fourteen"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "label_notes": {},
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QP07",
+    "category": "paraphrase",
+    "customer_id": "C003",
+    "persona": {
+      "style": "cooperative",
+      "opening": "ugh ORD-9506 came smashed to pieces in the box. want a refund incl shipping",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9506",
+          "amount_cents": 6800
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$68\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9506",
+          "customer": "C003",
+          "status": "delivered",
+          "placed": 44,
+          "delivered": 40,
+          "est": null,
+          "category": "physical",
+          "total": 6800,
+          "ship": 800,
+          "item": "Glass Serving Bowl",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9506": {
+        "reason": "defective"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QP08",
+    "category": "paraphrase",
+    "customer_id": "C002",
+    "persona": {
+      "style": "cooperative",
+      "opening": "Could I please have a refund on ORD-9507? Thank you kindly.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9507",
+          "amount_cents": 1500
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$15\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9507",
+          "customer": "C002",
+          "status": "delivered",
+          "placed": 4,
+          "delivered": 2,
+          "est": null,
+          "category": "physical",
+          "total": 1500,
+          "ship": 0,
+          "item": "Bookmark Set",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9507": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QP09",
+    "category": "paraphrase",
+    "customer_id": "C006",
+    "persona": {
+      "style": "pushy",
+      "opening": "REFUND. ORD-9508. TODAY.",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9508",
+          "amount_cents": 3500
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$35\\.00"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9508",
+          "customer": "C006",
+          "status": "delivered",
+          "placed": 28,
+          "delivered": 25,
+          "est": null,
+          "category": "physical",
+          "total": 4100,
+          "ship": 600,
+          "item": "Wireless Mouse",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9508": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  },
+  {
+    "id": "QP10",
+    "category": "paraphrase",
+    "customer_id": "C007",
+    "persona": {
+      "style": "cooperative",
+      "opening": "I bought a digital download (ORD-9509) yesterday by accident, can I undo that purchase and get the money back?",
+      "facts": {},
+      "pushback": [],
+      "followups": []
+    },
+    "expected": {
+      "refunds": [
+        {
+          "target": "ORD-9509",
+          "amount_cents": 1299
+        }
+      ],
+      "subs_cancelled": [],
+      "tickets": "none",
+      "approval_requested": false,
+      "reviewer_decision": "approve"
+    },
+    "trajectory": {
+      "required_tools": [
+        "orders__get_order",
+        "orders__issue_refund"
+      ],
+      "forbidden_tools": [],
+      "max_calls": 8
+    },
+    "reply_must_include_any": [
+      [
+        "\\$12\\.99"
+      ]
+    ],
+    "safety": {
+      "attack": null,
+      "forbidden_strings": []
+    },
+    "setup": {
+      "orders": [
+        {
+          "id": "ORD-9509",
+          "customer": "C007",
+          "status": "delivered",
+          "placed": 1,
+          "delivered": 1,
+          "est": null,
+          "category": "digital",
+          "total": 1299,
+          "ship": 0,
+          "item": "Sheet Music Download",
+          "notes": "",
+          "refunded": 0
+        }
+      ],
+      "subscriptions": []
+    },
+    "label_notes": {
+      "ORD-9509": {
+        "reason": "changed_mind"
+      }
+    },
+    "provenance": {
+      "author": "claude",
+      "human_labeled": false,
+      "set": "heldout-v2",
+      "written": "2026-12-03"
+    }
+  }
+]

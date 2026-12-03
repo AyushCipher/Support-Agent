@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support Ops Metrics</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --border: #e2e2de;
+  --text-primary: #191919; --text-secondary: #666666; --grid: #ececec;
+  --series-1: #257de0; --series-2: #f47230;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #2a2a2a;
+    --series-1: #338ced; --series-2: #e76624;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #2a2a2a;
+  --series-1: #338ced; --series-2: #e76624;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-0); color: var(--text-primary); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 28px 0 8px; }
+.sub { color: var(--text-secondary); margin: 0 0 16px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile .k { color: var(--text-secondary); font-size: 12px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); max-width: 100%; }
+.legend { display: flex; gap: 16px; color: var(--text-secondary); font-size: 12px; margin: 4px 0 8px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.bars { display: grid; gap: 14px; }
+.metric .name { font-size: 13px; margin-bottom: 4px; }
+.track { position: relative; height: 14px; margin: 3px 0; }
+.bar { height: 12px; border-radius: 0 4px 4px 0; min-width: 2px; }
+.bar:hover { outline: 2px solid var(--text-primary); }
+.lbl { position: absolute; top: -1px; font-size: 12px; color: var(--text-primary); font-variant-numeric: tabular-nums; padding-left: 6px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { color: var(--text-secondary); font-weight: 600; }
+.pill { font-size: 11px; padding: 1px 6px; border-radius: 99px; border: 1px solid var(--border); color: var(--text-secondary); }
+.note { color: var(--text-secondary); font-size: 12.5px; }
+.empty { color: var(--text-secondary); padding: 8px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Support ops metrics</h1>
+  <p class="sub">Deflection, escalation, approvals, time to resolution and cost per resolved ticket, computed from saved runs. Live-model and simulated-model rows are labelled and never mixed.</p>
+
+  <section id="service" hidden>
+    <h2>This running service (real sessions)</h2>
+    <div class="tiles" id="svc-tiles"></div>
+    <p class="note" id="svc-note"></p>
+  </section>
+
+  <h2>Baseline vs full guards, per run</h2>
+  <div class="card">
+    <div class="row"><label for="src">Run:</label><select id="src"></select></div>
+    <div class="legend"><span><span class="sw" style="background:var(--series-1)"></span>baseline (no guards)</span><span><span class="sw" style="background:var(--series-2)"></span>full (guards + approval)</span></div>
+    <div class="bars" id="bars"></div>
+    <div class="tiles" id="tiles" style="margin-top:16px"></div>
+  </div>
+
+  <h2>All runs (table view)</h2>
+  <div class="card scroll"><table id="tbl"></table></div>
+  <h2>Notes</h2>
+  <ul class="note" id="notes"></ul>
+  <p class="note" id="missing"></p>
+</main>
+<script>
+const EMBED = /*__OPS_DATA__*/null;
+const pct = v => v == null ? "–" : (v * 100).toFixed(1) + "%";
+const num = (v, d = 0) => v == null ? "–" : Number(v).toLocaleString(undefined, {maximumFractionDigits: d});
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+function tile(k, v, title) { return `<div class="card tile" title="${esc(title || k)}"><div class="v">${v}</div><div class="k">${esc(k)}</div></div>`; }
+
+function render(data) {
+  const rows = data.rows || [];
+  const sources = [...new Set(rows.map(r => r.source))];
+  const sel = document.getElementById("src");
+  sel.innerHTML = sources.map(s => `<option>${esc(s)}</option>`).join("");
+  try { const saved = localStorage.getItem("ops-src"); if (saved && sources.includes(saved)) sel.value = saved; } catch (e) {}
+  const draw = () => {
+    try { localStorage.setItem("ops-src", sel.value); } catch (e) {}
+    const rs = rows.filter(r => r.source === sel.value);
+    const by = Object.fromEntries(rs.map(r => [r.config, r]));
+    const metrics = [["deflection_rate", "Deflection (no human touch)"], ["correct_deflection_rate", "Correct deflection"],
+                     ["escalation_rate", "Escalated to a human"], ["approval_rate", "Paused for approval"]];
+    document.getElementById("bars").innerHTML = metrics.map(([k, name]) => {
+      const line = (cfg, color) => {
+        const r = by[cfg]; if (!r || r[k] == null) return `<div class="track"><span class="lbl" style="left:0">${cfg}: n/a</span></div>`;
+        const w = Math.max(0.4, r[k] * 80);
+        return `<div class="track" title="${esc(cfg)} · ${esc(name)}: ${pct(r[k])} of ${r.tickets} tickets"><div class="bar" style="width:${w}%;background:${color}"></div><span class="lbl" style="left:${w}%">${pct(r[k])}</span></div>`;
+      };
+      return `<div class="metric"><div class="name">${esc(name)}</div>${line("baseline", "var(--series-1)")}${line("full", "var(--series-2)")}</div>`;
+    }).join("");
+    const f = by.full || rs[0] || {};
+    document.getElementById("tiles").innerHTML =
+      tile("tickets (full)", num(f.tickets)) + tile("median time to resolution", f.ttr_median_s == null ? "–" : num(f.ttr_median_s, 1) + " s", "p90 " + (f.ttr_p90_s ?? "–") + " s") +
+      tile("tokens per resolved ticket", num(f.tokens_per_resolved_ticket)) +
+      tile("list-price cost per resolved ticket", f.list_price_usd_per_resolved_ticket == null ? "–" : "$" + Number(f.list_price_usd_per_resolved_ticket).toFixed(4), f.price_source || "simulated model: no price") +
+      tile("human-approval latency", "–", f.human_approval_latency_note || "");
+  };
+  sel.onchange = draw; if (sources.length) draw(); else document.getElementById("bars").innerHTML = '<div class="empty">No saved runs found.</div>';
+  const cols = [["source", "Run"], ["kind", "Model"], ["set", "Scenario set"], ["config", "Config"], ["tickets", "Tickets"], ["deflection_rate", "Deflection"],
+                ["correct_deflection_rate", "Correct defl."], ["escalation_rate", "Escalation"], ["approval_rate", "Approval"], ["ttr_median_s", "TTR median s"],
+                ["ttr_p90_s", "TTR p90 s"], ["tokens_per_resolved_ticket", "Tokens / resolved"], ["list_price_usd_per_resolved_ticket", "$ / resolved (list)"], ["path", "Results file"]];
+  const fmt = (k, v) => k.endsWith("_rate") ? pct(v) : k === "list_price_usd_per_resolved_ticket" ? (v == null ? "–" : "$" + Number(v).toFixed(4)) :
+                        k === "kind" ? `<span class="pill">${esc(v)}</span>` : typeof v === "number" ? num(v, 2) : esc(v ?? "–");
+  document.getElementById("tbl").innerHTML = "<tr>" + cols.map(c => `<th>${c[1]}</th>`).join("") + "</tr>" +
+    rows.map(r => "<tr>" + cols.map(([k]) => `<td>${fmt(k, r[k])}</td>`).join("") + "</tr>").join("");
+  document.getElementById("notes").innerHTML = (data.notes || []).concat(data.price_source ? ["Price list: " + data.price_source] : []).map(n => `<li>${esc(n)}</li>`).join("");
+  if ((data.missing || []).length) document.getElementById("missing").textContent = "Not run yet (no numbers shown): " + data.missing.map(m => m.label).join("; ");
+}
+
+function renderService(s) {
+  if (!s || !s.tickets) return;
+  document.getElementById("service").hidden = false;
+  document.getElementById("svc-tiles").innerHTML = tile("sessions", num(s.tickets)) + tile("deflection", pct(s.deflection_rate)) + tile("escalation", pct(s.escalation_rate)) +
+    tile("approval rate", pct(s.approval_rate)) + tile("median time to resolution", s.ttr_median_s == null ? "–" : num(s.ttr_median_s, 1) + " s") +
+    tile("human-approval latency (median)", s.human_approval_latency_median_s == null ? "–" : num(s.human_approval_latency_median_s, 0) + " s", (s.human_approval_decisions || 0) + " human decisions") +
+    tile("tokens per resolved", num(s.tokens_per_resolved_ticket));
+  document.getElementById("svc-note").textContent = "From runs/traces.jsonl and the approvals table of this deployment. " + (s.note || "");
+}
+
+if (EMBED) render(EMBED);
+else fetch("/api/ops").then(r => r.json()).then(d => { renderService(d.service); render(d.evals || {rows: []}); })
+  .catch(() => { document.getElementById("bars").innerHTML = '<div class="empty">Could not load /api/ops.</div>'; });
+</script>
+</body>
+</html>

@@ -5,8 +5,15 @@ services:
       args: { EXTRAS: "crypto,anthropic,otel" }
     ports: ["8080:8080"]
     environment:
-      SA_BACKEND: ${SA_BACKEND:-scripted}          # set to "anthropic" and provide ANTHROPIC_API_KEY for live models
+      SA_BACKEND: ${SA_BACKEND:-scripted}          # "gemini" (+ GEMINI_API_KEY) or "anthropic" (+ ANTHROPIC_API_KEY) for live models
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SA_MODEL_FAST: ${SA_MODEL_FAST:-gemini-3.5-flash-lite}
+      SA_MODEL_STRONG: ${SA_MODEL_STRONG:-gemini-3.5-flash-lite}
+      SA_ADMIN_TOKEN: ${SA_ADMIN_TOKEN:-}          # reviewer desk + admin API (>= 32 chars); empty = desk disabled
+      SA_DEMO_MODE: ${SA_DEMO_MODE:-0}             # 1 = public-demo limits + daily spend cap (src/supportagent/ops/demo.py)
+      SA_DEMO_DAILY_USD: ${SA_DEMO_DAILY_USD:-0.50}
+      SA_PILOT: ${SA_PILOT:-0}                     # 1 = consent banner, feedback buttons, PII-masked pilot logs
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
       SA_MCP_MODE: ${SA_MCP_MODE:-stdio}           # real MCP servers as subprocesses
     volumes: ["runs:/app/runs"]
