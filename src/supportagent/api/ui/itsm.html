@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IT Service Desk</title>
+<style>
+:root{--paper:#f4efe6;--ink:#1d1b18;--mute:#6f675c;--rule:#d8cfbf;--card:#fbf8f2;--rust:#b4472a;--green:#2f6b4f;--amber:#a56a12;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--serif:ui-serif,Georgia,"Times New Roman",serif}
+@media (prefers-color-scheme:dark){:root{--paper:#171512;--ink:#ece6da;--mute:#9a9082;--rule:#322d26;--card:#1e1b17;--rust:#e0724f;--green:#6fc29b;--amber:#e0a84a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{display:flex;align-items:baseline;gap:18px;padding:18px 16px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
+h1{font:600 22px var(--serif);margin:0}nav{margin-left:auto;font-family:var(--mono);font-size:13px}nav a{color:var(--ink);margin-left:14px}
+main{max-width:960px;margin:0 auto;padding:20px 16px}
+label{font:12px var(--mono);color:var(--mute);text-transform:uppercase;letter-spacing:.08em;display:block;margin-top:10px}
+select,input,textarea,button{font:inherit;color:inherit}select,input,textarea{width:100%;background:var(--card);border:1px solid var(--rule);padding:8px 10px}
+textarea{min-height:80px}button{margin-top:12px;padding:10px 18px;background:var(--rust);color:#fff;border:0;cursor:pointer;font-weight:600}button:disabled{opacity:.5}
+.card{border:1px solid var(--rule);background:var(--card);padding:12px 14px;margin-top:16px;white-space:pre-wrap}
+.k{font:12px var(--mono);color:var(--mute)}.hint{color:var(--mute);font-size:13px}code{font-family:var(--mono)}
+.status{font:600 13px var(--mono)}.resolved{color:var(--green)}.escalated{color:var(--amber)}.new{color:var(--mute)}
+</style></head><body>
+<header><h1>IT Service Desk (L1/L2)</h1><nav><a href="/">Customer chat</a><a href="/approvals">Reviewer desk</a><a href="/ops">Ops metrics</a></nav></header>
+<main>
+<p class="hint">Simulated ERP-style environment (not connected to SAP or any real system). The agent auto-fixes only low-risk L1 issues; invoice releases and role grants wait on the reviewer desk; everything else is escalated with a summary.
+Try: Priya (U100) <code>Locked out after too many wrong passwords</code> · Ken (U105) <code>JOB-7002 keeps failing</code> · Priya <code>Release INV-5001, price agreed with buyer</code> · Priya <code>Give me VENDOR_MASTER_MAINT</code></p>
+<form id="f">
+  <label for="rep">Reporter</label><select id="rep"></select>
+  <label for="title">Incident title</label><input id="title" required maxlength="120" placeholder="e.g. Locked out of ERP">
+  <label for="body">Description</label><textarea id="body" maxlength="1500" placeholder="What happened? Include job / invoice / role ids if you have them."></textarea>
+  <button id="go">Submit incident</button>
+</form>
+<div id="out"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const USERS=[["U100","Priya Nair · Finance AP"],["U101","Marco Diaz · Sales"],["U102","Lena Fischer · Procurement"],["U104","Aisha Khan · Finance AP"],["U105","Ken Sato · IT Integration"],["U106","Olga Ivanova · Procurement"],["U107","Sam Lee · Warehouse"]];
+USERS.forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=v+' · '+t;$('rep').appendChild(o)});
+function card(r){const d=document.createElement('div');d.className='card';const i=r.incident||{};
+ const st=document.createElement('div');st.className='status '+(i.status||'new');st.textContent=(i.id||'')+' · '+(i.status||r.status||'')+(i.assigned_group?' → '+i.assigned_group:'');d.appendChild(st);
+ const rep=document.createElement('div');rep.textContent=r.reply||r.error||'';d.appendChild(rep);
+ if(i.summary){const s=document.createElement('div');s.className='k';s.textContent='Escalation summary: '+i.summary;d.appendChild(s)}
+ if(r.status==='awaiting_approval'){const s=document.createElement('div');s.className='k';s.textContent='Paused for a human approver: decide it on the Reviewer desk.';d.appendChild(s)}
+ $('out').prepend(d)}
+$('f').onsubmit=async ev=>{ev.preventDefault();$('go').disabled=true;
+ try{const r=await (await fetch('/api/itsm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reporter_id:$('rep').value,title:$('title').value,body:$('body').value})})).json();card(r)}
+ catch(e){card({error:'Request failed.'})}$('go').disabled=false};
+</script></body></html>

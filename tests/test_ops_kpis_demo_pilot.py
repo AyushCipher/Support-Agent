@@ -126,3 +126,34 @@ def test_pilot_and_demo_end_to_end(server):
     assert code == 200 and ops["service"]["tickets"] >= 1 and "demo_usage_today" in ops["service"]
     assert call(base, "/api/approvals")[0] == 200                         # open reviewer desk in demo mode
     assert call(base, "/api/admin/flags")[0] == 403                       # ...but admin endpoints stay closed
+
+
+@pytest.fixture
+def plain_server(tmp_path, monkeypatch):
+    monkeypatch.setenv("SA_RUNS_DIR", str(tmp_path))
+    for k in ("SA_DEMO_MODE", "SA_PILOT"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("SA_ADMIN_TOKEN", "t" * 40)
+    import supportagent.config as c
+    importlib.reload(c)
+    from supportagent.api import server as srvmod
+    importlib.reload(srvmod)
+    app = srvmod.App("full")
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srvmod.make_handler(app))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{httpd.server_address[1]}"
+    httpd.shutdown()
+
+
+def test_itsm_desk_auto_fix_and_approval_round_trip(plain_server):
+    base = plain_server
+    code, r = call(base, "/api/itsm", {"reporter_id": "U100", "title": "Locked out", "body": "Too many wrong passwords, I'm locked out."})
+    assert code == 200 and r["incident"]["status"] == "resolved"                 # low-risk L1 fix, no human
+    code, r = call(base, "/api/itsm", {"reporter_id": "U100", "title": "Invoice stuck", "body": "Release INV-5001, the price is agreed."})
+    assert r["status"] == "awaiting_approval" and r["approval_id"]               # paused on the shared reviewer desk
+    auth = {"Authorization": "Bearer " + "t" * 40}
+    code, d = call(base, f"/api/approvals/{r['approval_id']}/decide", {"approve": True}, auth)
+    assert code == 200 and d["status"] == "done"
+    code, r = call(base, "/api/itsm", {"reporter_id": "U105", "title": "IDoc failing", "body": "JOB-7002 keeps failing."})
+    assert r["incident"]["status"] == "escalated" and r["incident"]["assigned_group"] == "Master Data"
+    assert call(base, "/api/itsm", {"reporter_id": "U999", "title": "x"})[0] == 400

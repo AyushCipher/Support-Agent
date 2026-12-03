@@ -9,6 +9,7 @@ GET  /.well-known/jwks.json          PUBLIC agent-identity keys (EdDSA JWKS) so 
 GET  /healthz, /metrics              liveness, Prometheus counters/histograms (turns, latency, tool outcomes, cost, verifier)
 GET  /api/admin/slo                  SLO status (burn rates, thresholds) evaluated over runs/traces.jsonl + state
 GET  /ops, /api/ops                  ops KPIs: this service's sessions (traces + approvals) and the saved eval runs (docs/ops_metrics.json)
+GET  /itsm, POST /api/itsm           IT-incident desk: {reporter_id, title, body, session_id?, session_token?, message?} (same approvals desk)
 POST /api/feedback                   {session_id, session_token, turn, rating: 1|-1, comment?}   pilot mode only (SA_PILOT=1)
 Demo mode (SA_DEMO_MODE=1): per-IP / per-session / daily turn limits and a conservative daily spend cap on /api/chat (ops/demo.py).
 Pilot mode (SA_PILOT=1): consent required before the first message; PII-masked turn logs + feedback (ops/pilot.py).
@@ -78,6 +79,8 @@ class App:
         self.demo = demo_mod.DemoLimiter(self.state, os.getenv("SA_MODEL_FAST", "gemini-3.5-flash-lite") if be == "gemini" else "scripted") \
             if demo_mod.enabled() else None
         self.pilot = pilot_mod.Pilot(self.state, RUNS_DIR / "pilot_sessions.jsonl") if pilot_mod.enabled() else None
+        self._itsm = None
+        self._itsm_seq = 0
 
     def chat(self, body: dict, idem_key: str | None = None, headers=None, ip: str = "?") -> dict:
         """Idempotent when the client sends an Idempotency-Key header / `request_id`: a retry gets the stored response (the turn is not
@@ -176,11 +179,69 @@ class App:
             return None
         return s if customerauth.check(token, s.id, s.customer_id) else None
 
+    def itsm_runtime(self):
+        """IT-incident desk (src/supportagent/itsm): its own simulated ERP-style DB, the same approvals service and checkpoint store."""
+        if self._itsm is None:
+            from ..itsm import db as itsm_db
+            from ..itsm.agent import ItsmRuntime, build_registry as itsm_registry
+            path = RUNS_DIR / "itsm.db"
+            if not path.exists():
+                itsm_db.build_seed_db(path)
+            reg = itsm_registry(str(path), strict=not self.cfg.allow_anon_server)
+            llm = None
+            if self.cfg.backend == "scripted":
+                from ..itsm.scripted import ScriptedItsmLLM
+                llm = lambda tier, seed: ScriptedItsmLLM(tier, seed)                        # noqa: E731  (simulated model, offline demo)
+            self._itsm = (ItsmRuntime(self.cfg, reg, self.store, self.approvals, self.rt.tracer, None, llm_factory=llm, flags=self.flags,
+                                      audit=self.audit), str(path))
+        return self._itsm
+
+    def itsm(self, body: dict, headers=None, ip: str = "?") -> dict:
+        from ..itsm import db as itsm_db
+        headers = headers or {}
+        with self.lock:
+            rt, path = self.itsm_runtime()
+            sid = body.get("session_id")
+            if sid:
+                s = self._authorized_session(str(sid), headers.get("X-Session-Token") or body.get("session_token"))
+                if s is None or s.role != "itsm":
+                    return {"error": "session not found or token invalid", "_status": 404}
+                rt.registry.incident_id = s.evidence.get("incident_id")
+                text = str(body.get("message", ""))[:2000]
+            else:
+                rid = str(body.get("reporter_id", ""))
+                user = next((u for u in itsm_db.USERS if u[0] == rid), None)
+                if user is None or user[4] == "disabled":
+                    return {"error": "unknown reporter", "_status": 400}
+                title, desc = str(body.get("title", ""))[:120].strip(), str(body.get("body", ""))[:1500].strip()
+                if not title:
+                    return {"error": "title is required", "_status": 400}
+                import uuid as _uuid
+                inc = f"INC-{9000 + (int(_uuid.uuid4().hex[:4], 16) % 1000):04d}"
+                itsm_db.apply_setup(path, {"incident": {"id": inc, "reporter_id": rid, "title": title, "body": desc}})
+                s = rt.start(rid, user[2], inc)
+                text = f"Incident {inc} from {rid} {user[1]} ({user[3]}): {title}. {desc}"
+            token = customerauth.issue(s.id, s.customer_id)
+            if self.demo:
+                ok, code, why = self.demo.check(ip, s.turns)
+                if not ok:
+                    return {"error": why, "_status": code, "session_id": s.id, "session_token": token}
+            if s.status == "awaiting_approval":
+                return {"session_id": s.id, "session_token": token, "status": "awaiting_approval", "reply": "Waiting for a human approver."}
+            before = s.tokens
+            r = rt.handle_user_message(s, text)
+            if self.demo:
+                self.demo.record(ip, s.tokens - before)
+            inc = itsm_db.snapshot(path)["incidents"].get(s.evidence.get("incident_id"), {})
+            return {"session_id": s.id, "session_token": token, "status": r.status, "reply": r.reply, "approval_id": r.approval_id,
+                    "incident": {k: inc.get(k) for k in ("id", "status", "category", "assigned_group", "summary", "resolution")}}
+
     def decide(self, aid: str, body: dict) -> dict:
         with self.lock:
             self.counters["approvals_decided"] += 1
             ap = self.approvals.decide(aid, bool(body.get("approve")), str(body.get("reviewer", "reviewer"))[:40], str(body.get("note", ""))[:300])
-            r = self.rt.resume(ap["session_id"])
+            rt = self.itsm_runtime()[0] if self.store.load(ap["session_id"]).role == "itsm" else self.rt
+            r = rt.resume(ap["session_id"])
             return {"approval": ap, "session_id": ap["session_id"], "status": r.status, "reply": r.reply}
 
     def session_view(self, sid: str, token: str | None = None, admin: bool = False) -> dict:
@@ -288,6 +349,8 @@ def make_handler(app: App):
             if p == "/healthz":
                 return self._json(200, {"ok": True, "config": app.cfg.name, "backend": app.cfg.backend, "demo": bool(app.demo),
                                         "pilot": bool(app.pilot), "consent_text": pilot_mod.CONSENT_TEXT if app.pilot else None})
+            if p == "/itsm":
+                return self._send(200, (UI / "itsm.html").read_bytes(), "text/html; charset=utf-8")
             if p == "/ops":
                 return self._send(200, (UI / "ops.html").read_bytes(), "text/html; charset=utf-8")
             if p == "/api/ops":
@@ -330,6 +393,9 @@ def make_handler(app: App):
                         return self._json(200, {"global": app.flags.killed("global"), "money": app.flags.killed("money")})
                 if p == "/api/chat":
                     res = app.chat(self._body(), self.headers.get("Idempotency-Key"), self.headers, demo_mod.client_ip(self))
+                    return self._json(res.pop("_status", 200), res)
+                if p == "/api/itsm":
+                    res = app.itsm(self._body(), self.headers, demo_mod.client_ip(self))
                     return self._json(res.pop("_status", 200), res)
                 if p == "/api/feedback":
                     res = app.feedback(self._body(), self.headers)
