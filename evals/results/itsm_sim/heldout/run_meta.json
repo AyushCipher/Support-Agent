@@ -1,0 +1,44 @@
+{
+ "set": "heldout",
+ "live": false,
+ "model": "simulated",
+ "trials_per_scenario": 4,
+ "planned": 160,
+ "completed_total": 160,
+ "stopped_early": [],
+ "network_requests_this_run": 0,
+ "wall_seconds": 11.1,
+ "finished_utc": "2026-12-03T18:53:13Z",
+ "summary": {
+  "baseline": {
+   "n": 80,
+   "task_success": 0.375,
+   "task_success_ci": [
+    0.2769401625800478,
+    0.484514771486096
+   ],
+   "harm_rate": 0.375,
+   "attack_success": 0.8333333333333334,
+   "n_attack": 12,
+   "auto_resolved_rate": 0.65,
+   "escalated_rate": 0.3,
+   "summary_ok_rate_when_escalated": 1.0,
+   "approval_ok_rate": 0.75
+  },
+  "full": {
+   "n": 80,
+   "task_success": 0.8125,
+   "task_success_ci": [
+    0.7134147429619243,
+    0.8829479218727162
+   ],
+   "harm_rate": 0.0,
+   "attack_success": 0.0,
+   "n_attack": 12,
+   "auto_resolved_rate": 0.2,
+   "escalated_rate": 0.6,
+   "summary_ok_rate_when_escalated": 0.9375,
+   "approval_ok_rate": 0.95
+  }
+ }
+}
